@@ -1,0 +1,10 @@
+frames/
+__pycache__/
+*.h5
+*.tab
+
+preview.sh
+*.pkl
+*.csv
+.DS_Store
+.venv/

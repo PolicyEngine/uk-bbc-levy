@@ -1,0 +1,4 @@
+policyengine[uk]==6.25.0
+numpy
+pandas
+tables
