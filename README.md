@@ -16,7 +16,7 @@ For a flat £150 levy that keeps the free licence for people aged 75 or over on 
 
 ## Method
 
-Microcosm UK assigns TV ownership and evasion at random, so it cannot show which households have no licence. We fit licence holding on the Living Costs and Food Survey (LCFS) 2024-25, scale it to the BBC's 2025/26 accounts (87.22% of homes need a licence, and 11.93% of those evade), and apply it to Microcosm UK. The levy is applied in these scripts, not in policyengine-uk. The post's methodology section lists the limits.
+Microcosm UK assigns TV ownership and evasion at random, so it cannot show which households have no licence. We fit licence holding on the Living Costs and Food Survey (LCFS) 2024-25, scale it to the BBC's 2025/26 accounts (87.22% of homes need a licence, and 11.93% of those evade), and apply it to Microcosm UK. The BBC's level matches licence revenue; the survey's own level would cut the lowest decile's loss to £17 a year. The levy is applied in these scripts, not in policyengine-uk. The post's methodology section lists the limits.
 
 ## Run
 
@@ -26,7 +26,7 @@ Run in this order, because `analyse.py` rewrites `results.json`:
 | - | - | - | - |
 | 1 | `simulate.py` | One current-law run; writes `frames/` | `MICROCOSM_UK`: path to the certified Microcosm UK file |
 | 2 | `analyse.py` | Licence model, scenarios and 200 bootstrap draws | `LCFS_DIR`: folder with the LCFS 2024-25 files |
-| 3 | `checks.py` | Revenue-neutral rates and sensitivities | `LCFS_DIR` |
+| 3 | `checks.py` | Revenue-neutral rates and sensitivities | `LCFS_DIR`; `FRS_DIR`: folder with the Family Resources Survey 2024-25 files |
 | 4 | `households.py` | Six example households | |
 | 5 | `write_post.py` | Writes `draft-post.md` from `results.json` | |
 
@@ -34,12 +34,11 @@ Install with `pip install -r requirements.txt`. The results use policyengine 6.2
 
 ## Data
 
-Neither input is in this repository. Microcosm UK is access-controlled, and the LCFS is licensed through the UK Data Service. `frames/` holds household records and is git-ignored: never commit it. `results.json` holds aggregates only.
+None of the survey inputs is in this repository. Microcosm UK is access-controlled, and the LCFS and Family Resources Survey are licensed through the UK Data Service. `frames/` holds household records and is git-ignored: never commit it. `results.json` holds aggregates only.
 
 ## Before publishing
 
 - Match the white paper's design.
 - Read the Times report that gave the £150 figure. We cite it through Tax Policy Associates.
 - Check the LCFS 2024-25 question wording. We read the 2020-21 questionnaire.
-- Check the share of lone-parent households on Universal Credit (94% in the model).
 - Add a cover image.

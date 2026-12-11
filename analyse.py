@@ -6,17 +6,17 @@ np.seterr(all="ignore")  # spurious matmul warnings from Accelerate on macOS
 FEE, LEVY = 180.0, 150.0
 # BBC Trust Statement 2025/26, as cited by Tax Policy Associates: 87.22% of homes
 # need a licence, 11.93% of those evade, so 76.8% of homes hold one.
-HOLD = 0.8722 * (1 - 0.1193)
+HOLD = 0.8722 * (1 - 0.1193)  # counts free licences as held, as the BBC does
 BAND = dict(A=6,B=7,C=8,D=9,E=11,F=13,G=15,H=18,I=21)
 rng = np.random.default_rng(20261211)
 
 def decile(inc, w, n):
     o = np.argsort(inc, kind="stable"); c = np.cumsum((w*n)[o]); r = np.empty(len(o)); r[o] = c/c[-1]
     return r, np.minimum((r*10).astype(int)+1, 10)
-def design(rank, dec, tenure, maxage, adults, kids, region):
+def design(rank, dec, tenure, maxage, adults, kids, region, student):
     cols = [np.ones(len(rank)), rank, dec==1, dec==2, tenure=="social", tenure=="private", tenure=="mortgage",
             maxage<35, (maxage>=35)&(maxage<50), (maxage>=65)&(maxage<75), maxage>=75,
-            (adults==1)&(kids==0), (adults==1)&(kids>0), (adults>1)&(kids>0), region=="LONDON", region=="SCOTLAND"]
+            (adults==1)&(kids==0), (adults==1)&(kids>0), (adults>1)&(kids>0), region=="LONDON", region=="SCOTLAND", student]
     return np.column_stack([np.asarray(c, float) for c in cols])
 sig = lambda z: 1/(1+np.exp(-z))
 def fit(X, y, w, ridge=1.0):
@@ -34,12 +34,14 @@ p["age"] = pd.to_numeric(p.a005p); g = p.groupby("case")
 d["maxage"] = d.case.map(g.age.max()); d["kids"] = d.case.map((p.age<18).groupby(p.case).sum()); d["ad"] = d.a049-d.kids
 pc = next(c for c in ("p038","p038p","b3651") if c in p.columns)
 d["free"] = (d.maxage>=75) & d.case.map((pd.to_numeric(p[pc], errors="coerce").fillna(0)>0).groupby(p.case).any())
+# homes where everyone is in full-time education: exempt from the levy, so the fit gives them their own term
+d["student"] = d.case.map((p.a007>0).groupby(p.case).all()) & (d.maxage>=18)
 w = d.cal_weight_annual.to_numpy(); paid = (d.b181>0).to_numpy(float)
 r, dec = decile(d.eqincdmp.to_numpy(), w, d.a049.to_numpy()); d["dec"] = dec
 ten = d.a121.map({1:"social",2:"social",3:"private",4:"private",8:"private",5:"mortgage",6:"mortgage",7:"outright"}).fillna("private").to_numpy()
 reg = d.gorx.map({7:"LONDON",11:"SCOTLAND"}).fillna("OTHER").to_numpy()
 print("LCFS region shares %", (d.groupby("gorx").cal_weight_annual.sum()/w.sum()*100).round(1).to_dict(), "PC var", pc)
-XL = design(r, dec, ten, d.maxage.to_numpy(), d.ad.to_numpy(), d.kids.to_numpy(), reg); k = ~d.free.to_numpy()
+XL = design(r, dec, ten, d.maxage.to_numpy(), d.ad.to_numpy(), d.kids.to_numpy(), reg, d.student.to_numpy()); k = ~d.free.to_numpy()
 print("free 75+ PC homes m", round(w[~k].sum()/1000,2), "share of them paying", round(np.average(paid[~k],weights=w[~k]),2))
 
 # --- model
@@ -50,7 +52,7 @@ h["student"] = h.household_id.map(q.is_in_full_time_education.astype(bool).group
 W = h.household_weight.to_numpy(float); N = h.household_count_people.to_numpy(float); inc = h.household_net_income.to_numpy(float)
 R, D = decile(h.equiv_household_net_income.to_numpy(float), W, N); h["decile"] = D
 T = h.tenure_type.map({"RENT_FROM_COUNCIL":"social","RENT_FROM_HA":"social","RENT_PRIVATELY":"private","OWNED_WITH_MORTGAGE":"mortgage","OWNED_OUTRIGHT":"outright"}).to_numpy()
-XM = design(R, D, T, h.maxage.to_numpy(), h.adults.to_numpy(), h.kids.to_numpy(), h.region.to_numpy())
+XM = design(R, D, T, h.maxage.to_numpy(), h.adults.to_numpy(), h.kids.to_numpy(), h.region.to_numpy(), h.student.to_numpy())
 free = (h.tv_licence_free_licence_share>0).to_numpy(); stu = h.student.to_numpy()
 benefit = ((h.universal_credit>0)|(h.pension_credit>0)).to_numpy()
 band = h.council_tax_band.astype(str).str[-1].map(BAND).fillna(9).to_numpy(float)/9; band[(h.country=="NORTHERN_IRELAND").to_numpy()] = 1
@@ -89,7 +91,7 @@ def summarise(W, pay):
     return out
 G = {c:{k:v for k,v in h.groupby(c).indices.items()} for c in ("decile","type","tenure","country")}
 b0 = fit(XL[k], paid[k], w[k]); main = summarise(W, prob(b0, W))
-names = ["const","rank","d1","d2","social","private","mortgage","<35","35-49","65-74","75+","single adult","lone parent","couple+kids","London","Scotland"]
+names = ["const","rank","d1","d2","social","private","mortgage","<35","35-49","65-74","75+","single adult","lone parent","couple+kids","London","Scotland","student-only"]
 print("coefs (paying)", dict(zip(names, b0.round(2))))
 fitp = sig(XL@b0); print("LCFS no-licence by decile, actual vs fitted", {i:(round(1-np.average(paid[k&(dec==i)],weights=w[k&(dec==i)]),3), round(1-np.average(fitp[k&(dec==i)],weights=w[k&(dec==i)]),3)) for i in range(1,11)})
 
