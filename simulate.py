@@ -1,6 +1,6 @@
 """Step 1: one current-law run on Microcosm UK. Writes record-level frames to
 frames/ (git-ignored: never publish). Run inside an environment with
-policyengine 6.25.0 and the matching certified file (build 6608c43f)."""
+policyengine 6.28.3 and the matching certified file (build e735f9c8)."""
 import os, sys, json, hashlib, warnings
 from importlib.metadata import version
 import numpy as np, pandas as pd
