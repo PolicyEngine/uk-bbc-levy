@@ -1,22 +1,23 @@
-# UK BBC levy
+# UK BBC levy: the national media licence
 
-PolicyEngine's estimates of replacing the £180 TV licence with a £150 household levy collected through council tax, in 2026-27. The levy is a press-reported option, not announced government policy.
+PolicyEngine's estimates of replacing the £180 TV licence with the £150 national media licence in the government's [BBC Charter Review White Paper](https://www.gov.uk/government/publications/our-national-broadcaster-personal-local-universal-the-bbc-royal-charter-review-white-paper/our-national-broadcaster-personal-local-universal-the-bbc-royal-charter-review-white-paper) (16 December 2026), at 2026-27 incomes and prices. Every household pays; TV Licensing collects it; the existing concessions stay.
 
-**Status: draft, 11 December 2026; rerun on Microcosm UK build ec078bb0 on 21 December.** The post (`draft-post.md`) awaits review.
+**Status: draft, 21 December 2026, on Microcosm UK build ec078bb0.** The post (`draft-post.md`) awaits review.
 
 ## Results
 
-For a flat £150 levy that keeps the free licence for people aged 75 or over on Pension Credit:
+Assuming every household pays:
 
-- 21.4 million households pay £30 less, and 6.7 million newly pay £150.
-- The lowest income decile loses £37 a year on average (90% sampling interval £30 to £44). The top three deciles are about even.
-- The levy bills £4.20 billion, against £3.86 billion from the licence. About £138 would bill the same amount.
+- 21.4 million households pay £30 less, and 6.8 million newly pay £150.
+- The lowest income decile loses £39 a year on average (90% sampling interval £32 to £46). The top three deciles are about even.
+- The licence bills £4.22 billion, against £3.85 billion from the TV licence. About £137 would bill the same amount.
+- At today's evasion rate among households that newly pay, it raises £4.10 billion and the lowest decile loses £33.
 
-`results.json` holds every figure, for four designs: flat, flat without the free licence, flat with a Universal Credit and Pension Credit exemption, and by council tax band.
+`results.json` holds every figure, for four designs: the £150 licence, the same without the free licence for over-75s on Pension Credit, and two illustrations of the £100 basic tier (households on Universal Credit or Pension Credit, and households in which everyone is under 25). The white paper leaves the tier's scope to consultation.
 
 ## Method
 
-We fit licence holding on the Living Costs and Food Survey (LCFS) 2024-25, scale it to the BBC's 2025/26 accounts (87.22% of homes need a licence, and 11.93% of those evade), and apply it to Microcosm UK. The BBC's level matches licence revenue; the survey's own level would cut the lowest decile's loss to £15 a year. Microcosm UK's own licence flags (imputed from the LCFS since build 7007b4f8) spread licences less by income, so we keep our fit and report them as a check in `checks.py`. The levy is applied in these scripts, not in policyengine-uk. The post's methodology section lists the limits.
+We fit licence holding on the Living Costs and Food Survey (LCFS) 2024-25, scale it to the BBC's 2025/26 accounts (87.22% of homes need a licence, and 11.93% of those evade), and apply it to Microcosm UK. The BBC's level matches licence revenue; the survey's own level would cut the lowest decile's loss to £16 a year. Microcosm UK's own licence flags (imputed from the LCFS since build 7007b4f8) spread licences less by income, so we keep our fit and report them as a check in `checks.py`. The licence designs are applied in these scripts, not in policyengine-uk. Blind households pay half, today and under the new licence. The post's methodology section lists the limits.
 
 ## Run
 

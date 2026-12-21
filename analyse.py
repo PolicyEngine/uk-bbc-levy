@@ -34,7 +34,7 @@ p["age"] = pd.to_numeric(p.a005p); g = p.groupby("case")
 d["maxage"] = d.case.map(g.age.max()); d["kids"] = d.case.map((p.age<18).groupby(p.case).sum()); d["ad"] = d.a049-d.kids
 pc = next(c for c in ("p038","p038p","b3651") if c in p.columns)
 d["free"] = (d.maxage>=75) & d.case.map((pd.to_numeric(p[pc], errors="coerce").fillna(0)>0).groupby(p.case).any())
-# homes where everyone is in full-time education: exempt from the levy, so the fit gives them their own term
+# homes where everyone is in full-time education get their own term in the fit
 d["student"] = d.case.map((p.a007>0).groupby(p.case).all()) & (d.maxage>=18)
 w = d.cal_weight_annual.to_numpy(); paid = (d.b181>0).to_numpy(float)
 r, dec = decile(d.eqincdmp.to_numpy(), w, d.a049.to_numpy()); d["dec"] = dec
@@ -55,7 +55,9 @@ T = h.tenure_type.map({"RENT_FROM_COUNCIL":"social","RENT_FROM_HA":"social","REN
 XM = design(R, D, T, h.maxage.to_numpy(), h.adults.to_numpy(), h.kids.to_numpy(), h.region.to_numpy(), h.student.to_numpy())
 free = (h.tv_licence_free_licence_share>0).to_numpy(); stu = h.student.to_numpy()
 benefit = ((h.universal_credit>0)|(h.pension_credit>0)).to_numpy()
-band = h.council_tax_band.astype(str).str[-1].map(BAND).fillna(9).to_numpy(float)/9; band[(h.country=="NORTHERN_IRELAND").to_numpy()] = 1
+blind = h.household_id.map(q.is_blind.astype(bool).groupby(q.household_id).any()).fillna(False).to_numpy(bool)
+BL = np.where(blind, .5, 1.); FEEH = FEE*BL      # registered blind: half price, today and under the new licence
+young = (h.maxage<25).to_numpy()                 # everyone in the household is under 25
 h["type"] = np.select([h.maxage>=200],["x"],"")
 pens = h.household_id.map(q.is_SP_age.astype(bool).groupby(q.household_id).all()).to_numpy()
 h["type"] = np.select([pens&(h.adults==1), pens, (h.kids>0)&(h.adults==1), h.kids>0, h.adults==1],
@@ -67,20 +69,23 @@ def prob(b, W):
     for _ in range(60):
         m = (lo+hi)/2; lo, hi = (m,hi) if (W*~free*sig(z+m)).sum()<need else (lo,m)
     return np.where(free, 0, sig(z+m))        # probability of PAYING for a licence today
-due = ~stu
-LV = {"flat": LEVY*(due&~free), "flat_no_concession": LEVY*due, "flat_benefit_exempt": LEVY*(due&~free&~benefit), "banded": LEVY*band*(due&~free)}
+# National media licence (BBC Charter Review White Paper, December 2026): every household pays;
+# existing concessions kept. The £100 basic tier's scope is for consultation: two illustrations.
+due = np.ones(len(h), bool)
+LV = {"flat": LEVY*BL*~free, "flat_no_concession": LEVY*BL,
+      "tier_benefits": np.where(benefit, 100., LEVY)*BL*~free, "tier_under25": np.where(young, 100., LEVY)*BL*~free}
 
 def summarise(W, pay):
     out = {}
     paying = {s:(v>0) for s,v in LV.items()}
-    base = (W*pay*FEE).sum(); out["licence_revenue_bn"] = base/1e9
+    base = (W*pay*FEEH).sum(); out["licence_revenue_bn"] = base/1e9
     out["paying_m"] = (W*pay).sum()/1e6; out["free_m"] = (W*free).sum()/1e6; out["none_m"] = (W*(1-pay)*~free).sum()/1e6
     for s, v in LV.items():
         rev = (W*v).sum(); e = {"revenue_bn":rev/1e9, "neutral_rate":LEVY*base/rev, "billed_m":(W*(v>0)).sum()/1e6}
         # each home pays FEE with probability pay: gains if FEE>levy while paying, loses if levy>FEE or not paying
-        gain = np.where(v<FEE, pay, 0); loss = np.where(v>FEE, 1, np.where(v>0, 1-pay, 0))
+        gain = np.where(v<FEEH, pay, 0); loss = np.where(v>FEEH, 1, np.where(v>0, 1-pay, 0))
         new = np.where(v>0, 1-pay, 0)
-        chg = pay*FEE - v
+        chg = pay*FEEH - v
         e["gain_m"], e["lose_m"], e["new_payers_m"] = (W*gain).sum()/1e6, (W*loss).sum()/1e6, (W*new).sum()/1e6
         for grp in ("decile","type","tenure","country"):
             for key, ix in G[grp].items():
@@ -105,15 +110,17 @@ for _ in range(B):
     Wb = W*np.bincount(rng.integers(0, len(src), len(src)), minlength=len(src))[code]; Wb *= W.sum()/Wb.sum()
     draws.append(dict(leaves(summarise(Wb, prob(fit(XL[m], paid[m], w[m]*c[m]), Wb)))))
 A = pd.DataFrame(draws); lohi = {"/".join(c):[float(A[c].quantile(.05)), float(A[c].quantile(.95))] for c in A.columns}
+main["blind_homes_m"] = float(W[blind].sum()/1e6); main["young_homes_m"] = float(W[young].sum()/1e6)
+main["young_source_households"] = int(h.source_household_id[young].nunique()); main["student_homes_m"] = float(W[stu].sum()/1e6)
 main["min_source_households_in_a_cell"] = "30+" if min(h.iloc[ix].source_household_id.nunique() for x in G.values() for ix in x.values())>=30 else "<30"
 json.dump({"meta":json.load(open("frames/meta.json")), "fee":FEE, "levy":LEVY, "hold_share":HOLD, "central":main, "interval_90":lohi}, open("results.json","w"), indent=1)
 
 rd = lambda x: round(float(x),3)
 for a in ("licence_revenue_bn","paying_m","free_m","none_m"): print(a, rd(main[a]))
-print("min cell", main["min_source_households_in_a_cell"])
+print("min cell", main["min_source_households_in_a_cell"], "young source households", main["young_source_households"])
 for s in LV: print(s, {a:rd(v) for a,v in main[s].items() if not isinstance(v,dict)})
 for grp in G:
     print("==",grp)
     for key in main["flat"][grp]:
         f = main["flat"][grp][key]; lo,hi = lohi[f"flat/{grp}/{key}/avg"]; nl = lohi[f"flat/{grp}/{key}/no_licence"]
-        print(f"{key:32s} homes {f['homes_m']:.2f} nolic {f['no_licence']:.1%} [{nl[0]:.0%},{nl[1]:.0%}] gain {f['gain']:.0%} lose {f['lose']:.0%} avg £{f['avg']:.0f} [{lo:.0f},{hi:.0f}] {f['pct']:.2f}% | exempt £{main['flat_benefit_exempt'][grp][key]['avg']:.0f} lose {main['flat_benefit_exempt'][grp][key]['lose']:.0%} | band £{main['banded'][grp][key]['avg']:.0f} lose {main['banded'][grp][key]['lose']:.0%}")
+        print(f"{key:32s} homes {f['homes_m']:.2f} nolic {f['no_licence']:.1%} [{nl[0]:.0%},{nl[1]:.0%}] gain {f['gain']:.0%} lose {f['lose']:.0%} avg £{f['avg']:.0f} [{lo:.0f},{hi:.0f}] {f['pct']:.2f}% | UC/PC tier £{main['tier_benefits'][grp][key]['avg']:.0f} | under-25 tier £{main['tier_under25'][grp][key]['avg']:.0f}")
