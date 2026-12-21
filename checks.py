@@ -37,6 +37,13 @@ x = n["summarise"](W, mc.astype(float))["flat"]
 out["microcosm_flags"] = {"none_share": float(((~mc)&~free)@W/W.sum()), "new_payers_m": x["new_payers_m"],
     **{f"{g}_{k}": {"no_licence": x[g][k]["no_licence"], "avg": x[g][k]["avg"]} for g, k in (("decile","1"),("decile","10"),("tenure","private"),("type","Single working-age adult"),("type","Lone parent"))}}
 out["our_none_share"] = float(((1-pay)*~free)@W/W.sum())
+out["level"]["flags"] = level(1-out["microcosm_flags"]["none_share"])  # our model at the flags' level
+# decile 1's share without a licence relative to the average, among households without a free licence
+ix1 = np.asarray(G["decile"][1]); nf = ~free
+def ratio(none): return float(((none*W)[ix1][nf[ix1]].sum()/W[ix1][nf[ix1]].sum()) / ((none*W)[nf].sum()/W[nf].sum()))
+kk1 = n["k"]; dd = d.dec.to_numpy()
+sv = lambda m: 1-np.average(n["paid"][m], weights=w[m])
+out["decile1_ratio"] = {"survey": float(sv(kk1&(dd==1))/sv(kk1)), "ours": ratio(1-pay), "flags": ratio((~mc).astype(float))}
 n["LV"].clear(); n["LV"].update(LV0)
 # Universal Credit among lone parents in the Family Resources Survey 2024-25 (FRS_DIR: licensed survey files)
 import os, pandas as pd

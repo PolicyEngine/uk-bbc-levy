@@ -31,7 +31,7 @@ Run in this order, because `analyse.py` rewrites `results.json`:
 | 4 | `households.py` | Six example households | |
 | 5 | `write_post.py` | Writes `draft-post.md` from `results.json` | |
 
-Install with `pip install -r requirements.txt`. The results use policyengine 6.28.5, policyengine-uk 3.0.1 and Microcosm UK build ec078bb0 (certified for that pair; pass its file as `MICROCOSM_UK`).
+Install with `pip install -r requirements.txt`. The results use policyengine 6.28.5, policyengine-uk 3.0.1 and Microcosm UK build ec078bb0. That build is certified for policyengine-uk 3.0.1 (PolicyEngine/policyengine.py#850) but no policyengine release carries it yet: 6.28.5's bundle defaults to e735f9c8. Pass the ec078bb0 file as `MICROCOSM_UK`; `simulate.py` loads it directly.
 
 ## Data
 

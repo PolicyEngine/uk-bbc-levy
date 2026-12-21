@@ -110,10 +110,12 @@ for _ in range(B):
     Wb = W*np.bincount(rng.integers(0, len(src), len(src)), minlength=len(src))[code]; Wb *= W.sum()/Wb.sum()
     draws.append(dict(leaves(summarise(Wb, prob(fit(XL[m], paid[m], w[m]*c[m]), Wb)))))
 A = pd.DataFrame(draws); lohi = {"/".join(c):[float(A[c].quantile(.05)), float(A[c].quantile(.95))] for c in A.columns}
+main["lcfs_decile_no_licence"] = {str(i): {"actual": float(1-np.average(paid[k&(dec==i)],weights=w[k&(dec==i)])), "fitted": float(1-np.average(fitp[k&(dec==i)],weights=w[k&(dec==i)]))} for i in range(1,11)}
 main["blind_homes_m"] = float(W[blind].sum()/1e6); main["young_homes_m"] = float(W[young].sum()/1e6)
 main["young_source_households"] = int(h.source_household_id[young].nunique()); main["student_homes_m"] = float(W[stu].sum()/1e6)
 main["min_source_households_in_a_cell"] = "30+" if min(h.iloc[ix].source_household_id.nunique() for x in G.values() for ix in x.values())>=30 else "<30"
-json.dump({"meta":json.load(open("frames/meta.json")), "fee":FEE, "levy":LEVY, "hold_share":HOLD, "central":main, "interval_90":lohi}, open("results.json","w"), indent=1)
+import datetime; meta = {**json.load(open("frames/meta.json")), "analysed": datetime.date.today().isoformat()}
+json.dump({"meta":meta, "fee":FEE, "levy":LEVY, "hold_share":HOLD, "central":main, "interval_90":lohi}, open("results.json","w"), indent=1)
 
 rd = lambda x: round(float(x),3)
 for a in ("licence_revenue_bn","paying_m","free_m","none_m"): print(a, rd(main[a]))

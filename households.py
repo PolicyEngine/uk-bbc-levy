@@ -3,12 +3,12 @@ import json, warnings; warnings.filterwarnings("ignore")
 import policyengine as pe
 Y = 2026
 CASES = [
- ("single", "Young single renter", "Aged 23, earns £24,000", "B", [dict(age=23, employment_income=24000)], {}),
+ ("single", "Young single adult", "Aged 23, earns £24,000", "B", [dict(age=23, employment_income=24000)], {}),
  ("lone", "Lone parent, two children", "Aged 34, children aged 5 and 8, earns £16,000, rents at £800 a month", "A", [dict(age=34, employment_income=16000), dict(age=8), dict(age=5)], dict(rent=9600)),
  ("family", "Couple, two children", "Both aged 40, children aged 7 and 10, earn £38,000 and £24,000", "D", [dict(age=40, employment_income=38000), dict(age=40, employment_income=24000), dict(age=10), dict(age=7)], {}),
  ("high", "Higher-earning couple", "Both aged 45, earn £70,000 and £45,000", "F", [dict(age=45, employment_income=70000), dict(age=45, employment_income=45000)], {}),
  ("pcouple", "Pensioner couple", "Both aged 70, each with £12,500 of State Pension, one with £8,000 of private pension", "E", [dict(age=70, state_pension_reported=12500, private_pension_income=8000), dict(age=70, state_pension_reported=12500)], {}),
- ("pc", "Single pensioner on Pension Credit", "Aged 78, £9,600 of State Pension", "A", [dict(age=78, state_pension_reported=9600)], {}),
+ ("pc", "Single pensioner on Pension Credit", "Aged 78, £9,600 of State Pension and £200 of Winter Fuel Payment", "A", [dict(age=78, state_pension_reported=9600)], {}),
 ]
 out = []
 for key, name, desc, band, people, hh in CASES:
