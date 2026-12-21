@@ -29,6 +29,12 @@ out["zero_bill"] = {"homes_m": float(W[z].sum()/1e6), "decile": D(n["summarise"]
 out["benefit_homes_m"] = float((W*n["benefit"]).sum()/1e6); out["ctr_homes_m"] = float((W*(h.council_tax_reduction>0)).sum()/1e6)
 lp = (h.type=="Lone parent").to_numpy(); out["lone_parent_uc"] = float((W*lp*(h.universal_credit>0)).sum()/(W*lp).sum())
 out["homes_m"] = float(W.sum()/1e6)
+# Microcosm UK's own licence flags (LCFS imputation, microcosm#2040), as a check on our model
+mc = (h.household_owns_tv.astype(bool) & ~h.would_evade_tv_licence_fee.astype(bool)).to_numpy() & ~n["free"]
+x = n["summarise"](W, mc.astype(float))["flat"]
+out["microcosm_flags"] = {"none_share": float(((~mc)&~n["free"])@W/W.sum()), "new_payers_m": x["new_payers_m"],
+    **{f"{g}_{k}": {"no_licence": x[g][k]["no_licence"], "avg": x[g][k]["avg"]} for g, k in (("decile","1"),("decile","10"),("tenure","private"),("type","Single working-age adult"),("type","Lone parent"))}}
+out["our_none_share"] = float(((1-pay)*~n["free"])@W/W.sum())
 # Universal Credit among lone parents in the Family Resources Survey 2024-25 (FRS_DIR: licensed survey files)
 import os, pandas as pd
 def frs(name):

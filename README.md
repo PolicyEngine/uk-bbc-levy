@@ -2,21 +2,21 @@
 
 PolicyEngine's estimates of replacing the £180 TV licence with a £150 household levy collected through council tax, in 2026-27. The levy is a press-reported option, not announced government policy.
 
-**Status: draft, 11 December 2026; rerun on policyengine 6.28.3 on 15 December.** The post (`draft-post.md`) awaits review and the BBC white paper.
+**Status: draft, 11 December 2026; rerun on Microcosm UK build ec078bb0 on 21 December.** The post (`draft-post.md`) awaits review.
 
 ## Results
 
 For a flat £150 levy that keeps the free licence for people aged 75 or over on Pension Credit:
 
 - 21.4 million households pay £30 less, and 6.7 million newly pay £150.
-- The lowest income decile loses £36 a year on average (90% sampling interval £28 to £43). The top three deciles are about even.
+- The lowest income decile loses £37 a year on average (90% sampling interval £30 to £44). The top three deciles are about even.
 - The levy bills £4.20 billion, against £3.86 billion from the licence. About £138 would bill the same amount.
 
 `results.json` holds every figure, for four designs: flat, flat without the free licence, flat with a Universal Credit and Pension Credit exemption, and by council tax band.
 
 ## Method
 
-Microcosm UK assigns TV ownership and evasion at random, so it cannot show which households have no licence. We fit licence holding on the Living Costs and Food Survey (LCFS) 2024-25, scale it to the BBC's 2025/26 accounts (87.22% of homes need a licence, and 11.93% of those evade), and apply it to Microcosm UK. The BBC's level matches licence revenue; the survey's own level would cut the lowest decile's loss to £13 a year. The levy is applied in these scripts, not in policyengine-uk. The post's methodology section lists the limits.
+We fit licence holding on the Living Costs and Food Survey (LCFS) 2024-25, scale it to the BBC's 2025/26 accounts (87.22% of homes need a licence, and 11.93% of those evade), and apply it to Microcosm UK. The BBC's level matches licence revenue; the survey's own level would cut the lowest decile's loss to £15 a year. Microcosm UK's own licence flags (imputed from the LCFS since build 7007b4f8) spread licences less by income, so we keep our fit and report them as a check in `checks.py`. The levy is applied in these scripts, not in policyengine-uk. The post's methodology section lists the limits.
 
 ## Run
 
@@ -30,7 +30,7 @@ Run in this order, because `analyse.py` rewrites `results.json`:
 | 4 | `households.py` | Six example households | |
 | 5 | `write_post.py` | Writes `draft-post.md` from `results.json` | |
 
-Install with `pip install -r requirements.txt`. The results use policyengine 6.28.3, policyengine-uk 3.0.1 and Microcosm UK build e735f9c8.
+Install with `pip install -r requirements.txt`. The results use policyengine 6.28.5, policyengine-uk 3.0.1 and Microcosm UK build ec078bb0 (certified for that pair; pass its file as `MICROCOSM_UK`).
 
 ## Data
 
