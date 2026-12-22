@@ -18,12 +18,12 @@ TN=[("private","Private renters"),("social","Social renters"),("mortgage","Owner
 CN=[("ENGLAND","England"),("SCOTLAND","Scotland"),("WALES","Wales"),("NORTHERN_IRELAND","Northern Ireland")]
 def gchart(n,what,g,keys,**k):
     return block({"type":"bar","title":f"Figure {n}: Average change in household budgets by {what}, 2028-29","subtitle":"Average per household. Above zero, the household pays less than today.","xKey":"group","yLabel":YL,"format":FM,"select":SEL,"series":S3,"data":[{"group":n2,"flat":round(F[g][a]["avg"]),"ben":round(X[g][a]["avg"]),"young":round(U[g][a]["avg"])} for a,n2 in keys],"source":SRC}|k)
-bw=sorted([(k,F["type"][k]) for k in order]+[(n,F["tenure"][k]) for k,n in TN],key=lambda t:t[1]["lose"],reverse=True)
+bw=sorted([("Couple or group, no children" if k=="Other working-age, no children" else k,F["type"][k]) for k in order]+[(n,F["tenure"][k]) for k,n in TN],key=lambda t:t[1]["lose"],reverse=True)
 share=lambda v:int(102400*v)/1024  # 1024ths of a percent add up exactly, so stacked bars stop at 100
 stack=lambda v:{"better":share(v["gain"]),"same":100-share(v["gain"])-share(v["lose"]),"worse":share(v["lose"])}
 assert all(sum(stack(v).values())==100 and round(stack(v)["same"])==round(100*v["same"]) and round(stack(v)["better"])==round(100*v["gain"]) and round(stack(v)["worse"])==round(100*v["lose"]) for _,v in bw)
 fig3=block({"type":"bar","title":"Figure 3: Share of households better off and worse off under the £150 licence, by household type and tenure, 2028-29","subtitle":"Share of all households in each group. Households with no change hold a free licence.","xKey":"group","format":{"decimals":0,"suffix":"%"},"orientation":"horizontal","stacked":True,"segmentLabels":True,"series":[{"key":"better","name":"Better off","color":"primary"},{"key":"same","name":"No change","color":"quinary"},{"key":"worse","name":"Worse off","color":"secondary"}],"data":[{"group":n,**stack(v)} for n,v in bw],"source":SRC})
-TY=[("Single working-age adult","Single adult"),("Lone parent","Lone parent"),("Other working-age, no children","Other, no children"),("Couple or group with children","Other, children"),("Single pensioner","Single pensioner"),("Pensioner couple or group","Pensioner couple")]
+TY=[("Single working-age adult","Single adult"),("Lone parent","Lone parent"),("Other working-age, no children","Couple, no children"),("Couple or group with children","Couple, children"),("Single pensioner","Single pensioner"),("Pensioner couple or group","Pensioner couple")]
 HS=R["households"]; money=lambda v:f"£{round(v):,}"
 aw={"uc":"Universal Credit","pc":"Pension Credit"}
 hb=lambda h:" and ".join(f"{aw[k]} {money(h[k])}" for k in("uc","pc") if h[k]>0) or "None"
@@ -145,7 +145,7 @@ Figure 3 shows the share of households better off and worse off by household typ
 
 {pc(F['type']['Lone parent']['lose'])} of lone parents, {pc(F['tenure']['private']['lose'])} of private renters and {pc(F['tenure']['social']['lose'])} of social renters would be worse off, against {pc(F['type']['Pensioner couple or group']['lose'])} of pensioner couples or groups. {pc(F['type']['Single pensioner']['same'])} of single pensioners would see no change, because they hold a free licence. Figure 4 shows what that means for average budgets by household type.
 
-{gchart(4,"household type","type",TY,subtitle="Average per household. Above zero, the household pays less than today. Single adults are of working age. Other is two or more adults. Pensioner couple includes larger pensioner groups.")}
+{gchart(4,"household type","type",TY,subtitle="Average per household. Above zero, the household pays less than today. Single adults are of working age. Couples include larger groups of adults.")}
 
 **Lone parents have the largest average loss from the £150 licence, at £{g1(F['type']['Lone parent']['avg'])} a year**, followed by single working-age adults at £{g1(F['type']['Single working-age adult']['avg'])}. Pensioner couples or groups gain £{g1(F['type']['Pensioner couple or group']['avg'])}. The tier for Universal Credit and Pension Credit homes moves lone parents most, to an average gain of £{g1(X['type']['Lone parent']['avg'])}, because {pc(K['lone_parent_uc'])} of lone-parent households receive Universal Credit in our model. That gain may be overstated, because the model puts more lone parents on Universal Credit than survey data does (see Methodology and limits). Figure 5 repeats the comparison by tenure.
 
