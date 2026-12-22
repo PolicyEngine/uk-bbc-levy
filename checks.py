@@ -29,6 +29,11 @@ E = .1193; due_new = (flat>0)*(1-pay); keep = pay + due_new*(1-E)
 chg = pay*n["FEEH"] - flat*keep
 out["evasion"] = {"rate": E, "revenue_bn": float((W*flat*keep).sum()/1e9), "new_payers_m": float((W*due_new*(1-E)).sum()/1e6),
                   "decile": {str(a): float((chg*W)[ix].sum()/W[ix].sum()) for a, ix in G["decile"].items()}}
+# The same rate applied to every household charged, the basis on which the TV licence revenue is counted
+out["evasion"]["revenue_all_bn"] = float((W*flat).sum()*(1-E)/1e9)
+# Households that newly pay, split by Microcosm's flags: evade a licence they need today, or need none
+evade = (h.household_owns_tv.astype(bool) & h.would_evade_tv_licence_fee.astype(bool)).to_numpy() & ~free
+out["evade_today_m"] = float((W*evade).sum()/1e6); out["need_none_m"] = float((W*((1-pay)*~free - evade)).sum()/1e6)
 out["benefit_homes_m"] = float((W*n["benefit"]).sum()/1e6)
 lp = (h.type=="Lone parent").to_numpy(); out["lone_parent_uc"] = float((W*lp*(h.universal_credit>0)).sum()/(W*lp).sum())
 out["homes_m"] = float(W.sum()/1e6)
