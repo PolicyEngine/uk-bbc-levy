@@ -7,7 +7,7 @@ dec=[str(i) for i in range(1,11)]
 row=lambda k:f"| {'1 (lowest)' if k=='1' else '10 (highest)' if k=='10' else k} | {pc(F['decile'][k]['gain'])} | {pc(F['decile'][k]['lose'])} | {pc(F['decile'][k]['same'])} | {gbp(F['decile'][k]['avg'])} | {gbp(X['decile'][k]['avg'])} | {gbp(U['decile'][k]['avg'])} |"
 rows="\n".join(row(k) for k in dec)
 order=["Single working-age adult","Lone parent","Other working-age, no children","Couple or group with children","Single pensioner","Pensioner couple or group"]
-M=R["meta"];VER=f"policyengine {M['policyengine']}, policyengine-uk {M['policyengine-uk']}, Microcosm UK build ec078bb0"
+M=R["meta"];VER=f"policyengine {M['policyengine']}, policyengine-uk {M['policyengine-uk']}"
 assert M["sha256"].startswith("50541929")  # build ec078bb0
 SRC=f"PolicyEngine estimates ({VER})"
 block=lambda c:"```chart\n"+json.dumps(c,indent=2,ensure_ascii=False)+"\n```"
