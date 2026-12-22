@@ -1,4 +1,4 @@
-policyengine[uk]==6.28.5
+policyengine[uk]==6.30.0
 numpy
 pandas
 tables

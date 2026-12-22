@@ -1,25 +1,24 @@
 import json
-R=json.load(open("results.json"));C=R["central"];I=R["interval_90"];K=R["checks"];L=K["level"];g1=lambda v:abs(round(v))
+R=json.load(open("results.json"));C=R["central"];K=R["checks"];Q=K["obr_calibrated"];V=K["survey_model"];Z=K["bench_2026"];g1=lambda v:abs(round(v))
 F,X,U=C["flat"],C["tier_benefits"],C["tier_under25"];E=K["evasion"]
 gbp=lambda v:("−" if round(v)<0 else "+" if round(v)>0 else "")+f"£{abs(round(v))}"
 pc=lambda v:f"{round(100*v)}%"
-iv=lambda s,g,k:" to ".join(gbp(v) for v in I[f"{s}/{g}/{k}/avg"])
 dec=[str(i) for i in range(1,11)]
-rows="\n".join(f"| {'1 (lowest)' if k=='1' else '10 (highest)' if k=='10' else k} | {pc(F['decile'][k]['no_licence'])} | {gbp(F['decile'][k]['avg'])} | {iv('flat','decile',k)} | {gbp(X['decile'][k]['avg'])} | {gbp(U['decile'][k]['avg'])} |" for k in dec)
+row=lambda k:f"| {'1 (lowest)' if k=='1' else '10 (highest)' if k=='10' else k} | {pc(F['decile'][k]['gain'])} | {pc(F['decile'][k]['lose'])} | {pc(F['decile'][k]['same'])} | {gbp(F['decile'][k]['avg'])} | {gbp(X['decile'][k]['avg'])} | {gbp(U['decile'][k]['avg'])} |"
+rows="\n".join(row(k) for k in dec)
 order=["Single working-age adult","Lone parent","Other working-age, no children","Couple or group with children","Single pensioner","Pensioner couple or group"]
-trow=lambda g,k,n:f"| {n} | {pc(F[g][k]['no_licence'])} | {pc(F[g][k]['lose'])} | {gbp(F[g][k]['avg'])} | {iv('flat',g,k)} | {gbp(X[g][k]['avg'])} |"
 M=R["meta"];VER=f"policyengine {M['policyengine']}, policyengine-uk {M['policyengine-uk']}, Microcosm UK build ec078bb0"
 assert M["sha256"].startswith("50541929")  # build ec078bb0
-SRC=f"PolicyEngine estimates ({VER}) and the Living Costs and Food Survey 2024-25"
+SRC=f"PolicyEngine estimates ({VER})"
 block=lambda c:"```chart\n"+json.dumps(c,indent=2,ensure_ascii=False)+"\n```"
 FM={"decimals":0,"prefix":"£","signed":True}; YL="Average change in budget (£ a year)"
 S3=[{"key":"flat","name":"£150 licence","color":"primary"},{"key":"ben","name":"£100 tier: Universal Credit and Pension Credit homes","color":"secondary"},{"key":"young","name":"£100 tier: under-25 homes","color":"tertiary"}]
 TN=[("private","Private renters"),("social","Social renters"),("mortgage","Owners with a mortgage"),("outright","Outright owners")]
 CN=[("ENGLAND","England"),("SCOTLAND","Scotland"),("WALES","Wales"),("NORTHERN_IRELAND","Northern Ireland")]
 def gchart(n,what,g,keys,**k):
-    return block({"type":"bar","title":f"Figure {n}: Average change in household budgets by {what}, 2026-27","subtitle":"Average per household. Above zero, the household pays less than today.","xKey":"group","yLabel":YL,"format":FM,"valueLabels":False,"series":S3,"data":[{"group":n2,"flat":round(F[g][a]["avg"]),"ben":round(X[g][a]["avg"]),"young":round(U[g][a]["avg"])} for a,n2 in keys],"source":SRC,**k})
-nl=sorted([(n,F["type"][k]["no_licence"]) for k,n in ((k,k) for k in order)]+[(n,F["tenure"][k]["no_licence"]) for k,n in TN],key=lambda t:-t[1])
-fig2=block({"type":"bar","title":"Figure 2: Share of households with no TV licence today, by household type and tenure","subtitle":"Estimated share of all households in each group. Households with a free licence count as having one.","xKey":"group","yLabel":"Share of households (%)","format":{"decimals":0,"suffix":"%"},"orientation":"horizontal","legend":False,"series":[{"key":"v","name":"No licence today","color":"primary"}],"data":[{"group":n,"v":round(100*v)} for n,v in nl],"source":SRC})
+    return block({"type":"bar","title":f"Figure {n}: Average change in household budgets by {what}, 2028-29","subtitle":"Average per household. Above zero, the household pays less than today.","xKey":"group","yLabel":YL,"format":FM,"valueLabels":False,"series":S3,"data":[{"group":n2,"flat":round(F[g][a]["avg"]),"ben":round(X[g][a]["avg"]),"young":round(U[g][a]["avg"])} for a,n2 in keys],"source":SRC,**k})
+bw=sorted([(k,F["type"][k]) for k in order]+[(n,F["tenure"][k]) for k,n in TN],key=lambda t:t[1]["lose"],reverse=True)
+fig2=block({"type":"bar","title":"Figure 2: Share of households better off and worse off under the £150 licence, by household type and tenure, 2028-29","subtitle":"Share of all households in each group. The rest hold a free licence and see no change.","xKey":"group","format":{"decimals":0,"suffix":"%"},"orientation":"horizontal","series":[{"key":"better","name":"Better off","color":"primary"},{"key":"worse","name":"Worse off","color":"secondary"}],"data":[{"group":n,"better":round(100*v["gain"]),"worse":round(100*v["lose"])} for n,v in bw],"source":SRC})
 TY=[("Single working-age adult","Single, working age"),("Lone parent","Lone parent"),("Other working-age, no children","Other, no children"),("Couple or group with children","Two or more adults, with children"),("Single pensioner","Single pensioner"),("Pensioner couple or group","Pensioner couple or group")]
 HS=R["households"]; money=lambda v:f"£{round(v):,}"
 aw={"uc":"Universal Credit","pc":"Pension Credit"}
@@ -29,27 +28,25 @@ def hr(h,tv):
     paid=0 if h["free"] or not tv else 180
     return " | ".join([f"£{paid}"]+[gbp(paid-h["charge"][d]) for d in("flat","tier_benefits","tier_under25")])
 h2="\n".join((f"| {h['name']} | Free licence | {hr(h,True)} |" if h["free"] else f"| {h['name']} | Yes | {hr(h,True)} |\n| | No | {hr(h,False)} |") for h in HS)
-drop=max(abs(K["drop75"]["decile"][k]-F["decile"][k]["avg"]) for k in dec)
-revgap=max(abs(C["licence_revenue_bn"]/v-1) for v in (3.879,3.9))
-chart={"type":"bar","title":"Figure 1: Average change from replacing the £180 TV licence with the £150 national media licence, by income decile, 2026-27","subtitle":"Average per household, by decile of people in the UK ranked by equivalised household net income (1 = lowest).","xKey":"decile","yLabel":"Average change in budget (£ a year)","format":{"decimals":0,"prefix":"£","signed":True},"valueLabels":False,"series":[{"key":"flat","name":"£150 licence","color":"primary"},{"key":"ben","name":"£100 tier: Universal Credit and Pension Credit homes","color":"secondary"}],"data":[{"decile":k,"flat":round(F["decile"][k]["avg"]),"ben":round(X["decile"][k]["avg"])} for k in dec],"source":SRC}
+revgap=max(abs(Z["licence_revenue_bn"]/v-1) for v in (3.879,3.9)); topd=[F["decile"][k]["avg"] for k in ("8","9","10")]
+chart={"type":"bar","title":"Figure 1: Average change from replacing the £180 TV licence with the £150 national media licence, by income decile, 2028-29","subtitle":"Average per household, by decile of people in the UK ranked by equivalised household net income (1 = lowest).","xKey":"decile","yLabel":"Average change in budget (£ a year)","format":{"decimals":0,"prefix":"£","signed":True},"valueLabels":False,"series":[{"key":"flat","name":"£150 licence","color":"primary"},{"key":"ben","name":"£100 tier: Universal Credit and Pension Credit homes","color":"secondary"}],"data":[{"decile":k,"flat":round(F["decile"][k]["avg"]),"ben":round(X["decile"][k]["avg"])} for k in dec],"source":SRC}
 m=lambda v:f"{v:.1f}"
-paying_share=F["gain_m"]/K["homes_m"]
-d1w,d1o=g1(F["decile"]["1"]["avg"]),g1(K["student"]["decile_without_term"]["1"])
-STU=f"£{d1w} with or without a separate term for them" if d1w==d1o else f"£{d1w} with a separate term for them and £{d1o} without"
+paying_share=Z["paying_m"]/Z["homes_m"]; holding_share=(Z["paying_m"]+Z["free_m"])/Z["homes_m"]
 post=f"""# Who would pay the £150 national media licence?
 
 On 16 December 2026 the UK Government published its [BBC Charter Review White Paper](https://www.gov.uk/government/publications/our-national-broadcaster-personal-local-universal-the-bbc-royal-charter-review-white-paper/our-national-broadcaster-personal-local-universal-the-bbc-royal-charter-review-white-paper). It plans to replace the £180 TV licence with a £150 national media licence that all households pay, whether or not they watch live TV or use BBC iPlayer. TV Licensing would collect it through the payment channels it uses today. The new Charter is expected to come into force on 1 January 2028 and will set out transition arrangements for the changes. The fee starts at £150 and then rises with inflation (white paper, section 5.1).
 
 The white paper keeps the existing concessions: free licences for people aged 75 or over who receive [Pension Credit](https://www.gov.uk/pension-credit), a 50% discount for people registered blind or severely sight impaired, and reduced-cost licences in care homes and sheltered housing. It also proposes a £100 basic tier and leaves its scope to a consultation in the coming months. The options it names are an introductory deal for under-25s, hardship funding provided by the BBC, and households unable to make full use of BBC services.
 
-PolicyEngine estimates how the national media licence would change household budgets by income, household type and nation, at 2026-27 incomes and prices.
+PolicyEngine estimates how the national media licence would change household budgets by income, household type and nation, in 2028-29, the first full financial year of the new Charter.
 
 Key results, assuming every household pays:
 
-- {m(F['gain_m'])} million households that pay for a licence today would pay £30 less. The government puts paying households at 23 million, or 80% ([announcement](https://www.gov.uk/government/news/first-cut-to-licence-fee-in-history-brings-price-down-for-millions-of-households)); we find {pc(paying_share)}, or {pc((F['gain_m']+C['free_m'])/K['homes_m'])} including free licences (Table 5).
-- {m(F['new_payers_m'])} million households would pay £150 for the first time. They pay for no licence today and do not hold a free one. About {1000*C['blind_homes_m']:.0f},000 households registered blind pay half, so they save £15 or newly pay £75. [MoneyWeek](https://moneyweek.com/personal-finance/tv-licence-fee-lisa-nandy) reports about 6 million, without giving a method.
-- {pc(F['decile']['1']['no_licence'])} of households in the lowest income decile have no licence, we estimate, against {pc(F['decile']['10']['no_licence'])} in the highest. The average household in the lowest decile would pay £{g1(F['decile']['1']['avg'])} a year more. That figure runs from £{g1(L['survey']['1'])} to £{g1(L['reach_falls']['1'])} across our tests of how many households have no licence. In the top three deciles the average would stay about the same.
-- The licence would bill £{F['revenue_bn']:.2f} billion, against £{C['licence_revenue_bn']:.2f} billion from the TV licence, which is within {100*revgap:.1f}% of the £3.88 billion in the [BBC's 2025-26 accounts](https://assets.publishing.service.gov.uk/media/6a578e479e63154454413739/Licence_Fee_Trust_Statement_Accessible.pdf) and the £3.9 billion the [OBR](https://www.gov.uk/government/publications/october-2026-economic-and-fiscal-outlook/economic-and-fiscal-outlook-october-2026) forecasts for 2026-27. A rate of about £{round(F['neutral_rate'])} would bill the same amount as the TV licence raises. For a levy collected through council tax, [Tax Policy Associates](https://taxpolicy.org.uk/2026/12/10/bbc-levy-council-tax-winners-losers/) put that rate at £139 and [Peter Kellner](https://kellnerp.substack.com/p/a-progressive-way-to-pay-for-the) at £143.
+- {m(F['gain_m'])} million households ({pc(F['gain_m']/K['homes_m'])}) would be better off. They pay for a licence today and would pay £30 less.
+- {m(F['new_payers_m'])} million households ({pc(F['lose_m']/K['homes_m'])}) would be worse off. They pay for no licence today, do not hold a free one, and would pay £150 for the first time. [MoneyWeek](https://moneyweek.com/personal-finance/tv-licence-fee-lisa-nandy) reports about 6 million, without giving a method.
+- {m(C['free_m'])} million households aged 75 or over on Pension Credit would keep a free licence and see no change. About {round(1000*C['blind_homes_m'])},000 households registered blind pay half, so they save £15 or newly pay £75.
+- In the lowest income decile, {pc(F['decile']['1']['gain'])} of households would be better off and {pc(F['decile']['1']['lose'])} worse off, and the average household would pay £{g1(F['decile']['1']['avg'])} a year more. In the highest decile, {pc(F['decile']['10']['gain'])} would be better off and {pc(F['decile']['10']['lose'])} worse off. In the top three deciles the average household would pay £{round(min(topd))} to £{round(max(topd))} less.
+- The licence would bill £{F['revenue_bn']:.2f} billion, against £{C['licence_revenue_bn']:.2f} billion from the £180 TV licence. A rate of about £{round(F['neutral_rate'])} would bill the same amount as the TV licence raises. For a levy collected through council tax, [Tax Policy Associates](https://taxpolicy.org.uk/2026/12/10/bbc-levy-council-tax-winners-losers/) put that rate at £139 and [Peter Kellner](https://kellnerp.substack.com/p/a-progressive-way-to-pay-for-the) at £143.
 - If households newly liable, including those that evade the TV licence today, failed to pay at today's evasion rate of {100*E['rate']:.2f}% ([BBC](https://assets.publishing.service.gov.uk/media/6a578e479e63154454413739/Licence_Fee_Trust_Statement_Accessible.pdf); about 12% in the [white paper](https://www.gov.uk/government/publications/our-national-broadcaster-personal-local-universal-the-bbc-royal-charter-review-white-paper/our-national-broadcaster-personal-local-universal-the-bbc-royal-charter-review-white-paper)), the licence would raise £{E['revenue_bn']:.2f} billion and the lowest decile's average loss would be £{g1(E['decile']['1'])}.
 - A £100 tier for households on [Universal Credit](https://www.gov.uk/universal-credit) or Pension Credit, our own illustration that uses benefit receipt to stand in for the hardship support the white paper names, would change the lowest decile's average from paying £{g1(F['decile']['1']['avg'])} more to paying £{g1(X['decile']['1']['avg'])} more. It would bill £{X['revenue_bn']:.2f} billion. A £100 tier for the {C['young_homes_m']:.2f} million households in which everyone is under 25 would bill £{1000*(F['revenue_bn']-U['revenue_bn']):.0f} million less than the £150 licence.
 
@@ -76,13 +73,13 @@ The white paper sets the £150 rate and keeps the concessions. It leaves the bas
 
 We calculate net income and benefits for six households in PolicyEngine, then apply each design. Table 2 describes the households.
 
-**Table 2: Six example households, 2026-27**
+**Table 2: Six example households, 2028-29**
 
 | Household | Circumstances | Net income a year | Means-tested benefits a year |
 | - | - | -: | -: |
 {h1}
 
-_Note: Households live in North West England. Net income is after income tax, National Insurance and benefits. It leaves out the £100 household energy payment._
+_Note: Households live in North West England. Earnings and pensions are the amounts shown, in 2028-29. Net income is after income tax, National Insurance and benefits. It leaves out the £100 household energy payment._
 
 Table 3 shows each household's change with and without a licence today.
 
@@ -100,43 +97,43 @@ The tiers change the result for the households they cover. The young adult, aged
 
 ## Results by income
 
-We rank people by household net income, adjusted for household size, and split them into ten equal groups. Table 4 shows how many households in each decile have no licence, and how the average budget changes in each design.
+We rank people by household net income, adjusted for household size, and split them into ten equal groups. Table 4 shows the share of households in each decile that would be better off and worse off, and how the average budget changes in each design.
 
-**Table 4: The £150 national media licence by income decile, 2026-27**
+**Table 4: The £150 national media licence by income decile, 2028-29**
 
-| Income decile | No licence today | Average change in budget, £150 licence | Sampling interval (90%) | £100 tier for Universal Credit and Pension Credit homes | £100 tier for under-25 homes |
-| - | -: | -: | -: | -: | -: |
+| Income decile | Better off | Worse off | No change | Average change in budget, £150 licence | £100 tier for Universal Credit and Pension Credit homes | £100 tier for under-25 homes |
+| - | -: | -: | -: | -: | -: | -: |
 {rows}
 
-_Note: Averages whose interval includes zero are not distinguishable from no change. "No licence" leaves out free licences._
+_Note: The first three columns are shares of households under the £150 licence. The same households are better off and worse off under the two tiers, by different amounts. "No change" is households aged 75 or over on Pension Credit, who keep a free licence. Shares may not sum to 100% because of rounding._
 
-The share without a licence falls from {pc(F['decile']['1']['no_licence'])} in the lowest decile to {pc(F['decile']['10']['no_licence'])} in the highest. Figure 1 plots the average change for the £150 licence and for the tier for Universal Credit and Pension Credit homes.
+In every decile more households would be better off than worse off. The share worse off falls from {pc(F['decile']['1']['lose'])} in the lowest decile to {pc(F['decile']['10']['lose'])} in the highest. Figure 1 plots the average change for the £150 licence and for the tier for Universal Credit and Pension Credit homes.
 
 {block(chart)}
 
-Two effects set each decile's average. Licence payers gain £30, and households without a licence lose £150, so a decile's average falls once more than about one household in six has no licence. The £150 licence also bills £{round(1000*(F['revenue_bn']-C['licence_revenue_bn']))} million more than the TV licence, about £{round(1000*(F['revenue_bn']-C['licence_revenue_bn'])/K['homes_m'])} a household. At the revenue-neutral rate of about £{round(F['neutral_rate'])}, the lowest decile's average loss is £{g1(K['flat_neutral']['decile']['1']['avg'])}.
+Two effects set each decile's average. Licence payers gain £30, and households without a licence lose £150, so a decile's average falls once more than one household in six of those charged has no licence today. The £150 licence also bills £{round(1000*(F['revenue_bn']-C['licence_revenue_bn']))} million more than the TV licence, about £{round(1000*(F['revenue_bn']-C['licence_revenue_bn'])/K['homes_m'])} a household. At the revenue-neutral rate of about £{round(F['neutral_rate'])}, the lowest decile's average loss is £{g1(K['flat_neutral']['decile']['1']['avg'])}.
 
-The tier for Universal Credit and Pension Credit homes lowers the charge for the {m(K['benefit_homes_m']-C['free_m'])} million households that receive either benefit and do not hold a free licence. The lowest decile still loses £{g1(X['decile']['1']['avg'])} on average, because many households there have no licence and receive neither benefit. It bills £{X['revenue_bn']:.2f} billion, about what the TV licence raises. The under-25 tier changes each decile's average by up to £{max(abs(U['decile'][k]['avg']-F['decile'][k]['avg']) for k in dec):.2f}, because few households consist only of people under 25.
+The tier for Universal Credit and Pension Credit homes lowers the charge for the {m(K['benefit_homes_m']-C['free_m'])} million households that receive either benefit and do not hold a free licence. The lowest decile still loses £{g1(X['decile']['1']['avg'])} on average, because some households there have no licence and receive neither benefit. It bills £{X['revenue_bn']:.2f} billion, £{round(1000*(C['licence_revenue_bn']-X['revenue_bn']))} million less than the TV licence raises. The under-25 tier changes each decile's average by up to £{max(abs(U['decile'][k]['avg']-F['decile'][k]['avg']) for k in dec):.2f}, because few households consist only of people under 25.
 
 ## Results by household type, tenure and nation
 
-The share of households without a licence drives the results. Figure 2 ranks household types and tenures by that share.
+Figure 2 shows the share of households better off and worse off by household type and tenure, ranked by the share worse off.
 
 {fig2}
 
-We estimate that {pc(F['tenure']['private']['no_licence'])} of private renters and {pc(F['type']['Single working-age adult']['no_licence'])} of single working-age adults have no licence, against {pc(F['type']['Pensioner couple or group']['no_licence'])} of pensioner couples or groups. Figure 3 shows what that means for budgets by household type.
+{pc(F['type']['Lone parent']['lose'])} of lone parents, {pc(F['tenure']['private']['lose'])} of private renters and {pc(F['tenure']['social']['lose'])} of social renters would be worse off, against {pc(F['type']['Pensioner couple or group']['lose'])} of pensioner couples or groups. {pc(F['type']['Single pensioner']['same'])} of single pensioners would see no change, because they hold a free licence. Figure 3 shows what that means for average budgets by household type.
 
 {gchart(3,"household type","type",TY)}
 
-Single working-age adults have the largest average loss from the £150 licence, at £{g1(F['type']['Single working-age adult']['avg'])} a year (sampling interval {iv('flat','type','Single working-age adult')}). Pensioner couples or groups gain £{g1(F['type']['Pensioner couple or group']['avg'])}. The tier for Universal Credit and Pension Credit homes moves lone parents most, from a £{g1(F['type']['Lone parent']['avg'])} loss to a £{g1(X['type']['Lone parent']['avg'])} gain, because {pc(K['lone_parent_uc'])} of lone-parent households receive Universal Credit in our model. That gain may be overstated, because the model puts more lone parents on Universal Credit than survey data does (see Methodology and limits). Figure 4 repeats the comparison by tenure.
+Lone parents have the largest average loss from the £150 licence, at £{g1(F['type']['Lone parent']['avg'])} a year, followed by single working-age adults at £{g1(F['type']['Single working-age adult']['avg'])}. Pensioner couples or groups gain £{g1(F['type']['Pensioner couple or group']['avg'])}. The tier for Universal Credit and Pension Credit homes moves lone parents most, to an average gain of £{g1(X['type']['Lone parent']['avg'])}, because {pc(K['lone_parent_uc'])} of lone-parent households receive Universal Credit in our model. That gain may be overstated, because the model puts more lone parents on Universal Credit than survey data does (see Methodology and limits). Figure 4 repeats the comparison by tenure.
 
 {gchart(4,"tenure","tenure",TN)}
 
-Private renters lose £{g1(F['tenure']['private']['avg'])} on average from the £150 licence and social renters lose £{g1(F['tenure']['social']['avg'])}. The tier for Universal Credit and Pension Credit homes reduces the social renters' loss to £{g1(X['tenure']['social']['avg'])}. Private renters still lose £{g1(X['tenure']['private']['avg'])} on average, because {pc(F['tenure']['private']['no_licence'])} of them have no licence, and those on neither benefit pay £150. Figure 5 shows the four nations.
+Private renters lose £{g1(F['tenure']['private']['avg'])} on average from the £150 licence and social renters lose £{g1(F['tenure']['social']['avg'])}. With the tier for Universal Credit and Pension Credit homes, social renters gain £{g1(X['tenure']['social']['avg'])} on average. Private renters still lose £{g1(X['tenure']['private']['avg'])}, because {pc(F['tenure']['private']['lose'])} of them have no licence today and those on neither benefit pay £150. Figure 5 shows the four nations.
 
 {gchart(5,"nation","country",CN)}
 
-The average household loses £{g1(F['country']['SCOTLAND']['avg'])} in Scotland, £{g1(F['country']['ENGLAND']['avg'])} in England, £{g1(F['country']['NORTHERN_IRELAND']['avg'])} in Northern Ireland and £{g1(F['country']['WALES']['avg'])} in Wales from the £150 licence. Scotland's sampling interval ({iv('flat','country','SCOTLAND')}) lies below those of the other three nations, which overlap. Our licence estimates allow for a separate Scottish effect. In Wales and Northern Ireland they reflect only the mix of incomes, ages, tenures, household types and student-only homes.
+The average household loses £{g1(F['country']['SCOTLAND']['avg'])} in Scotland, £{g1(F['country']['ENGLAND']['avg'])} in England, £{g1(F['country']['NORTHERN_IRELAND']['avg'])} in Northern Ireland and £{g1(F['country']['WALES']['avg'])} in Wales from the £150 licence. {pc(F['country']['SCOTLAND']['lose'])} of households in Scotland would be worse off, against {pc(F['country']['ENGLAND']['lose'])} in England.
 
 ## How the estimates compare with official figures
 
@@ -144,17 +141,21 @@ Table 5 checks our totals against the government's and the BBC's figures, and ag
 
 **Table 5: Licence totals**
 
-| Measure | PolicyEngine, 2026-27 | Other figures |
+| Measure | PolicyEngine, 2026-27 unless stated | Other figures |
 | - | -: | -: |
-| TV licence revenue | £{C['licence_revenue_bn']:.2f}bn | £3.88bn in 2025-26 ([BBC](https://assets.publishing.service.gov.uk/media/6a578e479e63154454413739/Licence_Fee_Trust_Statement_Accessible.pdf)); £3.9bn forecast for 2026-27 ([OBR](https://www.gov.uk/government/publications/october-2026-economic-and-fiscal-outlook/economic-and-fiscal-outlook-october-2026)) |
-| Households that pay for a licence today | {m(F['gain_m'])}m, {pc(paying_share)} of households; {pc((F['gain_m']+C['free_m'])/K['homes_m'])} including free licences | 23 million licence fee payers, and 80% of households paying ([government](https://www.gov.uk/government/news/first-cut-to-licence-fee-in-history-brings-price-down-for-millions-of-households)); fewer than 80% of households contributing (white paper); 22.0m paid licences sold in 2025-26, including businesses (BBC) |
-| Free licences, aged 75 or over on Pension Credit | {C['free_m']:.2f}m eligible households | 0.83m licences issued in 2025-26 (BBC) |
-| Households that newly pay | {m(F['new_payers_m'])}m | About 6 million ([MoneyWeek](https://moneyweek.com/personal-finance/tv-licence-fee-lisa-nandy), no method given); {m(K['microcosm_flags']['new_payers_m'])}m on Microcosm UK's own licence flags (see Methodology and limits) |
-| Revenue from a £150 licence | £{F['revenue_bn']:.2f}bn | None published |
+| TV licence revenue | £{Z['licence_revenue_bn']:.2f}bn | £3.88bn in 2025-26 ([BBC](https://assets.publishing.service.gov.uk/media/6a578e479e63154454413739/Licence_Fee_Trust_Statement_Accessible.pdf)); £3.9bn forecast for 2026-27 ([OBR](https://www.gov.uk/government/publications/october-2026-economic-and-fiscal-outlook/economic-and-fiscal-outlook-october-2026)) |
+| Households that pay for a licence today | {m(Z['paying_m'])}m, {pc(paying_share)} of households; {pc(holding_share)} including free licences | 23 million licence fee payers, and 80% of households paying ([government](https://www.gov.uk/government/news/first-cut-to-licence-fee-in-history-brings-price-down-for-millions-of-households)); fewer than 80% of households contributing (white paper); 22.0m paid licences sold in 2025-26, including businesses (BBC) |
+| Free licences, aged 75 or over on Pension Credit | {Z['free_m']:.2f}m eligible households | 0.83m licences issued in 2025-26 (BBC) |
+| Households that newly pay | {m(F['new_payers_m'])}m in 2028-29 | About 6 million ([MoneyWeek](https://moneyweek.com/personal-finance/tv-licence-fee-lisa-nandy), no method given) |
+| Revenue from a £150 licence | £{F['revenue_bn']:.2f}bn in 2028-29 | None published |
 
 _Note: The BBC's 22.0 million is 22.834 million licences sold less 827,000 free ones._
 
-Our revenue is within {100*revgap:.1f}% of the BBC and OBR figures. The white paper says fewer than 80% of households contribute. We find that {pc((F['gain_m']+C['free_m'])/K['homes_m'])} hold a licence, free licences included, and {pc(paying_share)} pay for one. We find fewer paying households than the government's 23 million, and the government does not say how it counts them. The BBC's licence sales include licences bought by businesses and other non-domestic premises, which we do not model. Our free-licence count is {C['free_m']-0.827:.2f} million higher than the BBC's. Ours counts households that are eligible, and the BBC's counts licences issued.
+Our revenue for 2026-27 is {100*(Z['licence_revenue_bn']/3.9-1):.0f}% above the OBR's forecast and {100*(Z['licence_revenue_bn']/3.879-1):.0f}% above the BBC's 2025-26 figure, when the fee was £174.50. If we scale down the number of paying households to match the OBR's £3.9 billion, {m(Q['new_payers_m'])} million households would newly pay instead of {m(F['new_payers_m'])} million, and the average household in the lowest decile would pay £{g1(Q['decile']['1'])} a year more instead of £{g1(F['decile']['1']['avg'])}.
+
+The white paper says fewer than 80% of households contribute. We find that {pc(paying_share)} pay for a licence and {pc(holding_share)} hold one, free licences included. The government's announcement gives 23 million payers and does not say how it counts them. The BBC's licence sales include licences bought by businesses and other non-domestic premises, which we do not model.
+
+Our count of free licences is {100*(Z['free_m']/0.827-1):.0f}% above the BBC's. Ours counts every household that meets the rules, and the BBC's counts licences issued, so households that are eligible but have not claimed one may explain part of the gap. We treat all of them as seeing no change.
 
 Before the white paper, [Tax Policy Associates](https://taxpolicy.org.uk/2026/12/10/bbc-levy-council-tax-winners-losers/) and [Peter Kellner](https://kellnerp.substack.com/p/a-progressive-way-to-pay-for-the) modelled a levy collected through council tax, and found that £139 and £143 a household would raise the licence's revenue. Our equivalent rate is £{round(F['neutral_rate'])}. Collection through council tax changes who pays, so their distributional figures are not directly comparable. We found no other published estimate of the national media licence by income decile.
 
@@ -162,20 +163,16 @@ Before the white paper, [Tax Policy Associates](https://taxpolicy.org.uk/2026/12
 
 The code, results and this post's text are in the [uk-bbc-levy repository](https://github.com/PolicyEngine/uk-bbc-levy).
 
-We run [PolicyEngine UK](https://github.com/PolicyEngine/policyengine-uk) for 2026-27 ({VER}), on the [Microcosm UK](https://github.com/PolicyEngine/microcosm) dataset. Build ec078bb0 is certified for policyengine-uk 3.0.1 but not yet in a policyengine release, so we pass its file directly. We hold other incomes fixed, so each household's change is the licence it pays today less the new one. We assume no behavioural response. Our main results assume that every household pays. The [white paper](https://www.gov.uk/government/publications/our-national-broadcaster-personal-local-universal-the-bbc-royal-charter-review-white-paper/our-national-broadcaster-personal-local-universal-the-bbc-royal-charter-review-white-paper) aims to reduce evasion, which was about 12% in 2025/26. The sensitivity in the key results applies today's evasion rate to households that would pay for the first time.
+We run [PolicyEngine UK](https://github.com/PolicyEngine/policyengine-uk) for 2028-29 ({VER}), on the [Microcosm UK](https://github.com/PolicyEngine/microcosm) dataset. We hold other incomes fixed, so each household's change is the licence it pays today less the new one. We assume no behavioural response. Our main results assume that every household pays. The [white paper](https://www.gov.uk/government/publications/our-national-broadcaster-personal-local-universal-the-bbc-royal-charter-review-white-paper/our-national-broadcaster-personal-local-universal-the-bbc-royal-charter-review-white-paper) aims to reduce evasion, which was about 12% in 2025/26. The sensitivity in the key results applies today's evasion rate to households that would pay for the first time.
 
-**Timing.** The new Charter is expected to come into force in January 2028, and the government will set out when the new licence begins. We compare the £150 licence with the £180 TV licence at 2026-27 incomes and prices, and do not project either fee or incomes forward.
+**Timing.** The new Charter is expected to come into force on 1 January 2028, and the government will set out when the new licence begins. We assume it applies throughout 2028-29. We compare the £150 licence with today's £180 fee, as the government does, and project neither forward. Incomes, benefits and the population are for 2028-29.
 
-**Who has no licence.** We estimate it from the [Living Costs and Food Survey](https://www.ons.gov.uk/peoplepopulationandcommunity/personalandhouseholdfinances/incomeandwealth/methodologies/livingcostsandfoodsurvey) 2024-25 (4,995 households). The survey records a weekly licence cost at a standard rate, at a reduced rate or at zero. We read a cost above zero as having a licence; it does not show what the household paid or when. A statistical model relates having a licence to income, age, tenure, household type, living in London or Scotland, and being a student-only home. We then scale to the BBC's 2025/26 [accounts](https://assets.publishing.service.gov.uk/media/6a578e479e63154454413739/Licence_Fee_Trust_Statement_Accessible.pdf): 87.22% of homes need a licence and 11.93% of those do not have one, so 76.8% hold one.
+**Who has no licence.** Microcosm UK records whether each household needs a TV licence and whether it evades one. PolicyEngine [imputes](https://github.com/PolicyEngine/microcosm/pull/2048) this from the [Living Costs and Food Survey](https://www.ons.gov.uk/peoplepopulationandcommunity/personalandhouseholdfinances/incomeandwealth/methodologies/livingcostsandfoodsurvey) 2024-25, which records what households spend on a licence. A machine learning model estimates each household's chance of paying for a licence from its characteristics, including the age of its oldest member. Households aged 75 or over on Pension Credit hold a free licence. The imputation sets the overall level to the BBC's [accounts](https://assets.publishing.service.gov.uk/media/6a578e479e63154454413739/Licence_Fee_Trust_Statement_Accessible.pdf) for 2024-25, when 89.96% of homes needed a licence and 12.29% of those evaded it, so 78.9% held one. The share for 2028-29 differs slightly because the dataset's weights and population change.
 
-- The survey reports more licence holding than the BBC's figures: {pc(K['lcfs_none_share'])} of its households record no licence cost, including those with free licences. We use the BBC's level because it matches licence revenue. It gives £{C['licence_revenue_bn']:.2f} billion, against £3.88 billion in the BBC's 2025-26 accounts and the £3.9 billion the OBR forecasts for 2026-27. The survey's level would give £{L['survey']['licence_revenue_bn']:.1f} billion. It would also cut the lowest decile's average loss from £{g1(F['decile']['1']['avg'])} to £{g1(L['survey']['1'])}, and the number of households that newly pay from {m(F['new_payers_m'])} million to {m(L['survey']['new_payers_m'])} million.
-- Moving the BBC-based share by two points either way gives a loss of £{g1(L['plus2']['1'])} to £{g1(L['minus2']['1'])} for the lowest decile. Licence holding could fall by more than that. The share of homes that need a licence fell from 89.96% to 87.22% in the latest year. The same fall again would lower licence holding by {100*(R['hold_share']-L['reach_falls']['hold']):.1f} points by 2026-27, and the lowest decile's loss would be £{g1(L['reach_falls']['1'])}.
-- Student-only homes do not explain the lowest decile's result. {pc(K['student']['survey_none'])} of them have no licence in the survey, but there are only {K['student']['survey_homes']} in the sample. The lowest decile's average loss is {STU}.
+- Licence holding could be lower by 2028. The BBC's accounts show the share of homes that need a licence falling to 87.22% in 2025-26. If it is lower, more households would newly pay.
+- The imputation spreads households without a licence more evenly by income than the survey does. Among households without a free licence, the lowest decile's share is {K['decile1_ratio']['survey']:.1f} times the average in the survey and {K['decile1_ratio']['microcosm']:.1f} times in our data. A separate model that we fitted to the survey and scaled to the BBC's 2025-26 rates gives {m(V['new_payers_m'])} million new payers and an average loss of £{g1(V['decile']['1'])} in the lowest decile.
 - The survey cannot separate households that need no licence from those that evade it.
-- Our main dataset now carries its own licence flags, imputed from the same survey with a different method and levelled to the BBC's 2024-25 rates (78.9% of homes holding a licence) before the dataset is calibrated. On them, {pc(1-K['microcosm_flags']['none_share'])} of homes hold a licence and {pc(1-K['microcosm_flags']['none_share']-C['free_m']/K['homes_m'])} pay for one; our model uses the 2025-26 rates ({100*R["hold_share"]:.1f}% holding). On the flags, {m(K['microcosm_flags']['new_payers_m'])} million households would newly pay and the lowest decile would lose £{g1(K['microcosm_flags']['decile_1']['avg'])} a year on average. The new payers differ because the level differs. The lowest decile differs mostly because the flags spread households without a licence more evenly by income: at the flags' level, our model gives that decile a loss of £{g1(K['level']['flags']['1'])}. In the survey, the lowest decile's share without a licence is {K['decile1_ratio']['survey']:.1f} times the average, among households without a free licence; our model gives {K['decile1_ratio']['ours']:.1f} times and the flags {K['decile1_ratio']['flags']:.1f} times. We keep our model because it matches licence revenue and follows that pattern more closely.
 - We have read the survey's 2020-21 questionnaire, not the 2024-25 one. It counts a household as having no licence if someone outside it pays, and a licence paid through the rent may be missed. Both could overstate the share without one.
-- The survey identifies free licences imperfectly. Leaving out households with anyone aged 75 or over when we fit the model changes the deciles' averages by up to £{drop:.2f}, and lowers pensioner couples' or groups' average gain from £{g1(F['type']['Pensioner couple or group']['avg'])} to £{g1(K['drop75']['type']['Pensioner couple or group'])}.
-- The intervals reflect sampling in both surveys. They leave out uncertainty in the BBC's totals and in the model's form.
 
 **Lone parents on Universal Credit.** In our model {pc(K['lone_parent_uc'])} of lone-parent households receive Universal Credit. In the [Family Resources Survey 2024-25](https://www.gov.uk/government/statistics/family-resources-survey-financial-year-2024-to-2025), {pc(K['frs']['lone_parent_homes_uc'])} of one-adult households with children report it. Our data is weighted to the Department for Work and Pensions' count of 2.14 million Universal Credit households made up of a single person with children ([Stat-Xplore](https://stat-xplore.dwp.gov.uk/), Great Britain, December 2025). That is more than the {K['frs']['lone_parent_families_gb_m']:.2f} million lone-parent families the survey finds in Great Britain in total, so the model puts nearly every lone parent on Universal Credit. The £{g1(X['type']['Lone parent']['avg'])} average gain from the tier for Universal Credit and Pension Credit homes may therefore be overstated.
 

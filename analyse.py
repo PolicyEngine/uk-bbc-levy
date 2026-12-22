@@ -1,14 +1,15 @@
-"""Step 2: who has no TV licence (fitted on the 2024-25 Living Costs and Food
-Survey, scaled to the published total), then the levy scenarios. Writes
-results.json (aggregates only). LCFS_DIR points at the licensed survey files."""
+"""Step 2: the national media licence scenarios on Microcosm UK, 2028-29. Who
+has a licence today comes from Microcosm's own flags, imputed from the 2024-25
+Living Costs and Food Survey (PolicyEngine/microcosm#2048, #2180). Also fits our
+earlier survey model, which checks.py reports as a check. Writes results.json
+(aggregates only). LCFS_DIR points at the licensed survey files."""
 import os, json, numpy as np, pandas as pd
 np.seterr(all="ignore")  # spurious matmul warnings from Accelerate on macOS
 FEE, LEVY = 180.0, 150.0
-# BBC Trust Statement 2025/26, as cited by Tax Policy Associates: 87.22% of homes
+# For the earlier survey model only. BBC Trust Statement 2025/26, as cited by Tax Policy Associates: 87.22% of homes
 # need a licence, 11.93% of those evade, so 76.8% of homes hold one.
 HOLD = 0.8722 * (1 - 0.1193)  # counts free licences as held, as the BBC does
-BAND = dict(A=6,B=7,C=8,D=9,E=11,F=13,G=15,H=18,I=21)
-rng = np.random.default_rng(20261211)
+YEAR = int(os.environ.get("YEAR", 2028)); FR = f"frames/{YEAR}"
 
 def decile(inc, w, n):
     o = np.argsort(inc, kind="stable"); c = np.cumsum((w*n)[o]); r = np.empty(len(o)); r[o] = c/c[-1]
@@ -45,7 +46,7 @@ XL = design(r, dec, ten, d.maxage.to_numpy(), d.ad.to_numpy(), d.kids.to_numpy()
 print("free 75+ PC homes m", round(w[~k].sum()/1000,2), "share of them paying", round(np.average(paid[~k],weights=w[~k]),2))
 
 # --- model
-h = pd.read_pickle("frames/hh.pkl"); q = pd.read_pickle("frames/pp.pkl"); g = q.groupby("household_id")
+h = pd.read_pickle(f"{FR}/hh.pkl"); q = pd.read_pickle(f"{FR}/pp.pkl"); g = q.groupby("household_id")
 h["maxage"] = h.household_id.map(g.age.max()); h["kids"] = h.household_id.map((q.age<18).groupby(q.household_id).sum())
 h["adults"] = h.household_id.map(g.size())-h.kids
 h["student"] = h.household_id.map(q.is_in_full_time_education.astype(bool).groupby(q.household_id).all()) & (h.maxage>=18)
@@ -64,7 +65,10 @@ h["type"] = np.select([pens&(h.adults==1), pens, (h.kids>0)&(h.adults==1), h.kid
   ["Single pensioner","Pensioner couple or group","Lone parent","Couple or group with children","Single working-age adult"], "Other working-age, no children")
 h["tenure"] = T
 
-def prob(b, W):
+# Pays for a licence today: needs one, does not evade, and does not hold a free one
+flags = (h.household_owns_tv.astype(bool) & ~h.would_evade_tv_licence_fee.astype(bool)).to_numpy() & ~free
+flags = flags.astype(float)
+def prob(b, W):  # the earlier survey model
     z = XM@b; need = HOLD*W.sum()-(W*free).sum(); lo, hi = -10, 10
     for _ in range(60):
         m = (lo+hi)/2; lo, hi = (m,hi) if (W*~free*sig(z+m)).sum()<need else (lo,m)
@@ -90,32 +94,22 @@ def summarise(W, pay):
         for grp in ("decile","type","tenure","country"):
             for key, ix in G[grp].items():
                 ww = W[ix]; S = ww.sum()
-                e.setdefault(grp, {})[str(key)] = dict(no_licence=((1-pay)*~free*W)[ix].sum()/S, gain=(gain*W)[ix].sum()/S, lose=(loss*W)[ix].sum()/S,
+                e.setdefault(grp, {})[str(key)] = dict(same=(free*W)[ix].sum()/S if s!="flat_no_concession" else 0., no_licence=((1-pay)*~free*W)[ix].sum()/S, gain=(gain*W)[ix].sum()/S, lose=(loss*W)[ix].sum()/S,
                     avg=(chg*W)[ix].sum()/S, pct=100*(chg*W)[ix].sum()/(inc*W)[ix].sum(), homes_m=S/1e6)
         out[s] = e
     return out
 G = {c:{k:v for k,v in h.groupby(c).indices.items()} for c in ("decile","type","tenure","country")}
-b0 = fit(XL[k], paid[k], w[k]); main = summarise(W, prob(b0, W))
+b0 = fit(XL[k], paid[k], w[k]); main = summarise(W, flags)
 names = ["const","rank","d1","d2","social","private","mortgage","<35","35-49","65-74","75+","single adult","lone parent","couple+kids","London","Scotland","student-only"]
 print("coefs (paying)", dict(zip(names, b0.round(2))))
 fitp = sig(XL@b0); print("LCFS no-licence by decile, actual vs fitted", {i:(round(1-np.average(paid[k&(dec==i)],weights=w[k&(dec==i)]),3), round(1-np.average(fitp[k&(dec==i)],weights=w[k&(dec==i)]),3)) for i in range(1,11)})
 
-# --- uncertainty: resample survey homes and Microcosm's survey households together
-def leaves(o, pre=()):
-    for a, b in o.items():
-        yield from leaves(b, pre+(a,)) if isinstance(b, dict) else [(pre+(a,), b)]
-src, code = np.unique(h.source_household_id.to_numpy(), return_inverse=True); idx = np.flatnonzero(k); B = 200; draws = []
-for _ in range(B):
-    c = np.bincount(rng.choice(idx, len(idx)), minlength=len(w)); m = c>0
-    Wb = W*np.bincount(rng.integers(0, len(src), len(src)), minlength=len(src))[code]; Wb *= W.sum()/Wb.sum()
-    draws.append(dict(leaves(summarise(Wb, prob(fit(XL[m], paid[m], w[m]*c[m]), Wb)))))
-A = pd.DataFrame(draws); lohi = {"/".join(c):[float(A[c].quantile(.05)), float(A[c].quantile(.95))] for c in A.columns}
-main["lcfs_decile_no_licence"] = {str(i): {"actual": float(1-np.average(paid[k&(dec==i)],weights=w[k&(dec==i)])), "fitted": float(1-np.average(fitp[k&(dec==i)],weights=w[k&(dec==i)]))} for i in range(1,11)}
+# --- output
 main["blind_homes_m"] = float(W[blind].sum()/1e6); main["young_homes_m"] = float(W[young].sum()/1e6)
 main["young_source_households"] = int(h.source_household_id[young].nunique()); main["student_homes_m"] = float(W[stu].sum()/1e6)
 main["min_source_households_in_a_cell"] = "30+" if min(h.iloc[ix].source_household_id.nunique() for x in G.values() for ix in x.values())>=30 else "<30"
-import datetime; meta = {**json.load(open("frames/meta.json")), "analysed": datetime.date.today().isoformat()}
-json.dump({"meta":meta, "fee":FEE, "levy":LEVY, "hold_share":HOLD, "central":main, "interval_90":lohi}, open("results.json","w"), indent=1)
+import datetime; meta = {**json.load(open(f"{FR}/meta.json")), "analysed": datetime.date.today().isoformat()}
+json.dump({"meta":meta, "fee":FEE, "levy":LEVY, "central":main}, open("results.json","w"), indent=1)
 
 rd = lambda x: round(float(x),3)
 for a in ("licence_revenue_bn","paying_m","free_m","none_m"): print(a, rd(main[a]))
@@ -124,5 +118,5 @@ for s in LV: print(s, {a:rd(v) for a,v in main[s].items() if not isinstance(v,di
 for grp in G:
     print("==",grp)
     for key in main["flat"][grp]:
-        f = main["flat"][grp][key]; lo,hi = lohi[f"flat/{grp}/{key}/avg"]; nl = lohi[f"flat/{grp}/{key}/no_licence"]
-        print(f"{key:32s} homes {f['homes_m']:.2f} nolic {f['no_licence']:.1%} [{nl[0]:.0%},{nl[1]:.0%}] gain {f['gain']:.0%} lose {f['lose']:.0%} avg £{f['avg']:.0f} [{lo:.0f},{hi:.0f}] {f['pct']:.2f}% | UC/PC tier £{main['tier_benefits'][grp][key]['avg']:.0f} | under-25 tier £{main['tier_under25'][grp][key]['avg']:.0f}")
+        f = main["flat"][grp][key]
+        print(f"{key:32s} homes {f['homes_m']:.2f} better {f['gain']:.1%} worse {f['lose']:.1%} same {f['same']:.1%} avg £{f['avg']:.1f} | UC/PC tier £{main['tier_benefits'][grp][key]['avg']:.1f} | under-25 tier £{main['tier_under25'][grp][key]['avg']:.1f}")

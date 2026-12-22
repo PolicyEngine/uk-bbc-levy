@@ -1,7 +1,7 @@
-"""Step 3b: example households, current law 2026-27, added to results.json."""
+"""Step 3b: example households, current law 2028-29, added to results.json."""
 import json, warnings; warnings.filterwarnings("ignore")
 import policyengine as pe
-Y = 2026
+Y = 2028
 CASES = [
  ("single", "Young single adult", "Aged 23, earns £24,000", "B", [dict(age=23, employment_income=24000)], {}),
  ("lone", "Lone parent, two children", "Aged 34, children aged 5 and 8, earns £16,000, rents at £800 a month", "A", [dict(age=34, employment_income=16000), dict(age=8), dict(age=5)], dict(rent=9600)),

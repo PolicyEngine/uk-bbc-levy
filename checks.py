@@ -1,28 +1,29 @@
 """Step 3: revenue-neutral rates and sensitivities, added to results.json so
 the draft takes every figure from one file. Aggregates only."""
 import io, contextlib, json, numpy as np
-s = open("analyse.py").read().split("# --- uncertainty")[0]; n = {}
+s = open("analyse.py").read().split("# --- output")[0]; n = {}
 with contextlib.redirect_stdout(io.StringIO()): exec(s, n)
-W, w, h, d, main, G = (n[k] for k in ("W","w","h","d","main","G")); pay = n["prob"](n["b0"], W); out = {}
+W, w, h, d, main, G = (n[k] for k in ("W","w","h","d","main","G")); pay = n["flags"]; out = {}
 D = lambda r: {k: v["avg"] for k, v in r["decile"].items()}
-LV0 = dict(n["LV"]); flat = LV0["flat"]; free = n["free"]; BL = n["BL"]
+LV0 = dict(n["LV"]); flat = LV0["flat"]; free = n["free"]; none = ((1-pay)*~free)
 def only(**kw): n["LV"].clear(); n["LV"].update(kw)
 only(fn=flat*main["flat"]["neutral_rate"]/150); out["flat_neutral"] = n["summarise"](W, pay)["fn"]
 only(flat=flat)
-BBC = n["HOLD"]; free_share = float((W*free).sum()/W.sum())
-def level(H):  # H counts free licences as held, so a survey share of paid licences needs the free share added
-    n["HOLD"] = H; s = n["summarise"](W, n["prob"](n["b0"], W)); n["HOLD"] = BBC
-    return {**D(s["flat"]), "hold": H, "licence_revenue_bn": s["licence_revenue_bn"], "new_payers_m": s["flat"]["new_payers_m"]}
-out["lcfs_none_share"] = float(1-np.average(n["paid"], weights=w))
-out["level"] = {"survey": level(1-out["lcfs_none_share"]+free_share), "plus2": level(n["HOLD"]+.02), "minus2": level(n["HOLD"]-.02),
-                "reach_falls": level((.8722-(.8996-.8722))*(1-.1193))}  # the BBC's 2024/25 to 2025/26 fall repeated
-k = (d.maxage<75).to_numpy(); b = n["fit"](n["XL"][k], n["paid"][k], w[k]); x = n["summarise"](W, n["prob"](b, W))["flat"]
-out["drop75"] = {"decile": D(x), "type": {a: v["avg"] for a, v in x["type"].items()}}
-X0, M0 = n["XL"], n["XM"]; n["XM"] = M0[:,:-1]  # without the student-only term
-kk = n["k"]; x = n["summarise"](W, n["prob"](n["fit"](X0[kk][:,:-1], n["paid"][kk], w[kk]), W))["flat"]; n["XM"] = M0
-st = d.student.to_numpy()
-out["student"] = {"survey_homes": int(st.sum()), "survey_none": float(1-np.average(n["paid"][st], weights=w[st])), "model_homes_m": float((W*n["stu"]).sum()/1e6),
-                  "decile_without_term": D(x), "no_licence_d1_without_term": x["decile"]["1"]["no_licence"]}
+# TV licence totals at 2026-27, the year the official figures cover (YEAR=2026 frames)
+import pandas as pd
+h26 = pd.read_pickle("frames/2026/hh.pkl"); q26 = pd.read_pickle("frames/2026/pp.pkl"); W26 = h26.household_weight.to_numpy(float)
+assert json.load(open("frames/2026/meta.json"))["sha256"] == json.load(open(f"{n['FR']}/meta.json"))["sha256"]
+f26 = (h26.tv_licence_free_licence_share>0).to_numpy(); bl26 = h26.household_id.map(q26.is_blind.astype(bool).groupby(q26.household_id).any()).fillna(False).to_numpy(bool)
+p26 = (h26.household_owns_tv.astype(bool) & ~h26.would_evade_tv_licence_fee.astype(bool)).to_numpy() & ~f26
+B26 = out["bench_2026"] = {"licence_revenue_bn": float((W26*p26*180*np.where(bl26,.5,1)).sum()/1e9), "paying_m": float((W26*p26).sum()/1e6),
+                           "free_m": float((W26*f26).sum()/1e6), "homes_m": float(W26.sum()/1e6)}
+# Calibration to the OBR: scale every payer's chance of paying so 2026-27 licence revenue is the forecast £3.9bn
+OBR = 3.9; f = OBR/B26["licence_revenue_bn"]; x = n["summarise"](W, pay*f); xf = x["flat"]
+out["obr_calibrated"] = {"factor": f, "target_bn": OBR, "licence_revenue_bn": x["licence_revenue_bn"], "gain_m": xf["gain_m"], "new_payers_m": xf["new_payers_m"],
+                         "neutral_rate": xf["neutral_rate"], "decile": D(xf)}
+# Our earlier model: fitted on the survey and scaled to the BBC's 2025-26 rates
+alt = n["prob"](n["b0"], W); xf = n["summarise"](W, alt)["flat"]
+out["survey_model"] = {"new_payers_m": xf["new_payers_m"], "decile": D(xf), "worse_d1": xf["decile"]["1"]["lose"]}
 # Non-payment: households without a licence today keep not paying at today's evasion rate (11.93%)
 E = .1193; due_new = (flat>0)*(1-pay); keep = pay + due_new*(1-E)
 chg = pay*n["FEEH"] - flat*keep
@@ -31,19 +32,12 @@ out["evasion"] = {"rate": E, "revenue_bn": float((W*flat*keep).sum()/1e9), "new_
 out["benefit_homes_m"] = float((W*n["benefit"]).sum()/1e6)
 lp = (h.type=="Lone parent").to_numpy(); out["lone_parent_uc"] = float((W*lp*(h.universal_credit>0)).sum()/(W*lp).sum())
 out["homes_m"] = float(W.sum()/1e6)
-# Microcosm UK's own licence flags (LCFS imputation, microcosm#2040), as a check on our model
-mc = (h.household_owns_tv.astype(bool) & ~h.would_evade_tv_licence_fee.astype(bool)).to_numpy() & ~free
-x = n["summarise"](W, mc.astype(float))["flat"]
-out["microcosm_flags"] = {"none_share": float(((~mc)&~free)@W/W.sum()), "new_payers_m": x["new_payers_m"],
-    **{f"{g}_{k}": {"no_licence": x[g][k]["no_licence"], "avg": x[g][k]["avg"]} for g, k in (("decile","1"),("decile","10"),("tenure","private"),("type","Single working-age adult"),("type","Lone parent"))}}
-out["our_none_share"] = float(((1-pay)*~free)@W/W.sum())
-out["level"]["flags"] = level(1-out["microcosm_flags"]["none_share"])  # our model at the flags' level
 # decile 1's share without a licence relative to the average, among households without a free licence
 ix1 = np.asarray(G["decile"][1]); nf = ~free
 def ratio(none): return float(((none*W)[ix1][nf[ix1]].sum()/W[ix1][nf[ix1]].sum()) / ((none*W)[nf].sum()/W[nf].sum()))
 kk1 = n["k"]; dd = d.dec.to_numpy()
 sv = lambda m: 1-np.average(n["paid"][m], weights=w[m])
-out["decile1_ratio"] = {"survey": float(sv(kk1&(dd==1))/sv(kk1)), "ours": ratio(1-pay), "flags": ratio((~mc).astype(float))}
+out["decile1_ratio"] = {"survey": float(sv(kk1&(dd==1))/sv(kk1)), "microcosm": ratio(1-pay), "survey_model": ratio(1-alt)}
 n["LV"].clear(); n["LV"].update(LV0)
 # Universal Credit among lone parents in the Family Resources Survey 2024-25 (FRS_DIR: licensed survey files)
 import os, pandas as pd
