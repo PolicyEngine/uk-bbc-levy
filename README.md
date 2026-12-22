@@ -29,7 +29,7 @@ Run in this order, because `analyse.py` rewrites `results.json`:
 | 2 | `analyse.py` | Scenarios, and the earlier survey model | `LCFS_DIR`: folder with the LCFS 2024-25 files |
 | 3 | `checks.py` | Revenue-neutral rates and sensitivities | `LCFS_DIR`; `FRS_DIR`: folder with the Family Resources Survey 2024-25 files |
 | 4 | `households.py` | Six example households | |
-| 5 | `earnings.py` | The example lone parent's change across earnings (after `households.py`) | |
+| 5 | `earnings.py` | The working-age example households' change across earnings (after `households.py`) | |
 | 6 | `write_post.py` | Writes `draft-post.md` from `results.json` | |
 
 Install with `pip install -r requirements.txt`. The results use policyengine 6.30.0, whose bundle pins policyengine-uk 3.0.1 and Microcosm UK build ec078bb0.

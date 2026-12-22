@@ -22,7 +22,7 @@ bw=sorted([(k,F["type"][k]) for k in order]+[(n,F["tenure"][k]) for k,n in TN],k
 share=lambda v:int(102400*v)/1024  # 1024ths of a percent add up exactly, so stacked bars stop at 100
 stack=lambda v:{"better":share(v["gain"]),"same":100-share(v["gain"])-share(v["lose"]),"worse":share(v["lose"])}
 assert all(sum(stack(v).values())==100 and round(stack(v)["same"])==round(100*v["same"]) and round(stack(v)["better"])==round(100*v["gain"]) and round(stack(v)["worse"])==round(100*v["lose"]) for _,v in bw)
-fig3=block({"type":"bar","title":"Figure 3: Share of households better off and worse off under the £150 licence, by household type and tenure, 2028-29","subtitle":"Share of all households in each group. Households with no change hold a free licence.","xKey":"group","format":{"decimals":0,"suffix":"%"},"orientation":"horizontal","stacked":True,"valueLabels":False,"series":[{"key":"better","name":"Better off","color":"primary"},{"key":"same","name":"No change","color":"quinary"},{"key":"worse","name":"Worse off","color":"secondary"}],"data":[{"group":n,**stack(v)} for n,v in bw],"source":SRC})
+fig3=block({"type":"bar","title":"Figure 3: Share of households better off and worse off under the £150 licence, by household type and tenure, 2028-29","subtitle":"Share of all households in each group. Households with no change hold a free licence.","xKey":"group","format":{"decimals":0,"suffix":"%"},"orientation":"horizontal","stacked":True,"segmentLabels":True,"series":[{"key":"better","name":"Better off","color":"primary"},{"key":"same","name":"No change","color":"quinary"},{"key":"worse","name":"Worse off","color":"secondary"}],"data":[{"group":n,**stack(v)} for n,v in bw],"source":SRC})
 TY=[("Single working-age adult","Single adult"),("Lone parent","Lone parent"),("Other working-age, no children","Other, no children"),("Couple or group with children","Other, children"),("Single pensioner","Single pensioner"),("Pensioner couple or group","Pensioner couple")]
 HS=R["households"]; money=lambda v:f"£{round(v):,}"
 aw={"uc":"Universal Credit","pc":"Pension Credit"}
@@ -33,9 +33,18 @@ def hr(h,tv):
     return " | ".join([f"£{paid}"]+[gbp(paid-h["charge"][d]) for d in("flat","tier_benefits","tier_under25")])
 h2="\n".join((f"| {h['name']} | Free licence | {hr(h,True)} |" if h["free"] else f"| {h['name']} | Yes | {hr(h,True)} |\n| | No | {hr(h,False)} |") for h in HS)
 revgap=max(abs(Z["licence_revenue_bn"]/v-1) for v in (3.879,3.9)); topd=[F["decile"][k]["avg"] for k in ("8","9","10")]
-P=R["earnings"]; last=[p for p in P if p["uc"]>0][-2:]; UCEND=round(last[1]["earnings"]+1000*last[1]["uc"]/(last[0]["uc"]-last[1]["uc"]),-2)
-at=lambda e:next(p for p in P if p["earnings"]==e)
-fig1=block({"type":"line","title":"Figure 1: Change in budget as a share of net income, lone parent with two children, by earnings, 2028-29","subtitle":"The lone parent in Table 2, at earnings from £0 to £80,000 a year. Points every £1,000.","xKey":"earnings","xLabel":"Earnings (£ a year)","yLabel":"Change as a share of net income (%)","format":{"decimals":2,"suffix":"%","signed":True},"xFormat":{"decimals":0,"prefix":"£","separator":True},"series":[{"key":"yes_tier","name":"Licence today, £100 tier","color":"secondary"},{"key":"yes_flat","name":"Licence today, £150 licence","color":"primary"},{"key":"no_tier","name":"No licence today, £100 tier","color":"tertiary"},{"key":"no_flat","name":"No licence today, £150 licence","color":"quinary"}],"markers":[{"x":UCEND,"label":f"Universal Credit ends at about £{UCEND:,.0f}"}],"data":[{"earnings":p["earnings"],**{k:round(p[k],3) for k in("yes_tier","yes_flat","no_tier","no_flat")}} for p in P],"source":SRC})
+EA=R["earnings"]; LP=EA["lone"]["points"]; UCEND=round(EA["lone"]["uc_ends"],-2)
+at=lambda e,k="lone":next(p for p in EA[k]["points"] if p["earnings"]==e)
+PARTNER={"family":" (partner earns £24,000)","high":" (partner earns £45,000)"}
+assert EA["high"]["uc_ends"] is None
+def view(k,v):
+    e=v["uc_ends"]
+    d={"key":k,"name":v["name"]+PARTNER.get(k,""),"data":[{"earnings":p["earnings"],**{x:round(p[x],3) for x in("yes_tier","yes_flat","no_tier","no_flat")}} for p in v["points"]]}
+    if e is not None and e<80000:
+        assert any(p["earnings"]==e+1 and p["uc"]==0 for p in v["points"])  # so the line drops straight down
+        d["markers"]=[{"x":e,"label":f"Universal Credit ends at about £{round(e,-2):,}"}]
+    return d
+fig1=block({"type":"line","title":"Figure 1: Change in budget as a share of net income, by earnings and household type, 2028-29","subtitle":"The working-age households in Table 2, at earnings from £0 to £80,000 a year. In couples, one adult's earnings vary and the partner's stay the same.","xKey":"earnings","xLabel":"Earnings (£ a year)","yLabel":"Change as a share of net income (%)","format":{"decimals":2,"suffix":"%","signed":True},"xFormat":{"decimals":0,"prefix":"£","separator":True},"series":[{"key":"yes_tier","name":"Licence today, £100 tier","color":"secondary"},{"key":"yes_flat","name":"Licence today, £150 licence","color":"primary"},{"key":"no_tier","name":"No licence today, £100 tier","color":"tertiary"},{"key":"no_flat","name":"No licence today, £150 licence","color":"quinary"}],"select":{"label":"Household type","default":"lone"},"views":[view(k,EA[k]) for k in("single","lone","family","high")],"source":SRC})
 chart={"type":"bar","title":"Figure 2: Average change from replacing the £180 TV licence with the £150 national media licence, by income decile, 2028-29","subtitle":"Average per household, by decile of people in the UK ranked by equivalised household net income (1 = lowest).","xKey":"decile","yLabel":"Average change in budget (£ a year)","format":{"decimals":0,"prefix":"£","signed":True},"select":SEL,"series":S3,"data":[{"decile":k,"flat":round(F["decile"][k]["avg"]),"ben":round(X["decile"][k]["avg"]),"young":round(U["decile"][k]["avg"])} for k in dec],"source":SRC}
 m=lambda v:f"{v:.1f}"
 paying_share=Z["paying_m"]/Z["homes_m"]; holding_share=(Z["paying_m"]+Z["free_m"])/Z["homes_m"]
@@ -102,11 +111,11 @@ For these households, **the change depends on whether they hold a licence today*
 
 The tiers change the result for the households they cover. The young adult, aged 23, would pay £100 under the under-25 tier, and the lone parent, through Universal Credit, would pay £100 under the other tier. Each would then save £80 with a licence today and pay £100 more without one. The pensioner aged 78 keeps a free licence and pays nothing in any design.
 
-Figure 1 varies the lone parent's earnings and shows each change as a share of net income. The £100 tier in the figure is the one for Universal Credit and Pension Credit homes.
+Figure 1 varies earnings for the four working-age households and shows each change as a share of net income. Its menu switches between household types. The £100 tier in the figure is the one for Universal Credit and Pension Credit homes.
 
 {fig1}
 
-The charge is the same at every level of earnings, so its share of net income falls as earnings rise. Without a licence today, the £150 licence takes {abs(at(0)['no_flat']):.2f}% of net income at no earnings, {abs(at(16000)['no_flat']):.2f}% at £16,000 and {abs(at(80000)['no_flat']):.2f}% at £80,000. The £100 tier applies while the household receives Universal Credit, up to earnings of about £{UCEND:,.0f}. Above that, the household pays £50 more and the two designs are the same.
+The £150 charge is the same at every level of earnings, so its share of net income falls as earnings rise. For the lone parent without a licence today, the £150 licence takes {abs(at(0)['no_flat']):.2f}% of net income at no earnings, {abs(at(16000)['no_flat']):.2f}% at £16,000 and {abs(at(80000)['no_flat']):.2f}% at £80,000. The £100 tier applies while the household receives Universal Credit, up to earnings of about £{UCEND:,.0f}. One pound above that point, the charge rises by £50 and the two designs become the same. For the young single adult, £150 is {abs(at(0,'single')['no_flat']):.1f}% of net income at no earnings and {abs(at(80000,'single')['no_flat']):.1f}% at £80,000. The higher-earning couple receives no Universal Credit at any level shown, so the two designs are the same for it.
 
 ## Results by income
 
