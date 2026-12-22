@@ -1,0 +1,10 @@
+{
+  "measure": "Universal Credit households made up of a single person with children, in payment, Great Britain",
+  "value": 2138780.17,
+  "period": "Average of the 12 months January to December 2025",
+  "publisher": "Department for Work and Pensions, Stat-Xplore, UC_Households",
+  "publisher_url": "https://stat-xplore.dwp.gov.uk/",
+  "taken_from": "https://github.com/PolicyEngine/microcosm/blob/8960c8fbc9b166802f6f47665873ef91ff60a2b3/docs/evidence/uk-uc-882/source-target-diff.json",
+  "field": "changed_target_values: dwp.uc.households_single_with_children, cy-paid-administrative",
+  "note": "8960c8f is the Microcosm commit that made build ec078bb0. Its target dwp.uc.households_single_with_children resolves to the same value."
+}

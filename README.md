@@ -29,13 +29,16 @@ Run in this order, because `analyse.py` rewrites `results.json`:
 | 2 | `analyse.py` | Scenarios, and the earlier survey model | `LCFS_DIR`: folder with the LCFS 2024-25 files |
 | 3 | `checks.py` | Revenue-neutral rates and sensitivities | `LCFS_DIR`; `FRS_DIR`: folder with the Family Resources Survey 2024-25 files |
 | 4 | `households.py` | Six example households | |
-| 5 | `write_post.py` | Writes `draft-post.md` from `results.json` | |
+| 5 | `earnings.py` | The example lone parent's change across earnings (after `households.py`) | |
+| 6 | `write_post.py` | Writes `draft-post.md` from `results.json` | |
 
 Install with `pip install -r requirements.txt`. The results use policyengine 6.30.0, whose bundle pins policyengine-uk 3.0.1 and Microcosm UK build ec078bb0.
 
 ## Data
 
 None of the survey inputs is in this repository. Microcosm UK is access-controlled, and the LCFS and Family Resources Survey are licensed through the UK Data Service. `frames/` holds household records and is git-ignored: never commit it. `results.json` holds aggregates only.
+
+`sources/` holds the published DWP count the post cites, with where we took it from.
 
 ## Open question
 
