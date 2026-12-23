@@ -1,0 +1,20 @@
+{
+  "measure": "Pension Credit claimants aged 75 or over",
+  "great_britain": {
+    "value": 928710,
+    "period": "Average of February, May, August and November 2025",
+    "publisher": "Department for Work and Pensions, Stat-Xplore, PC_New",
+    "publisher_url": "https://stat-xplore.dwp.gov.uk/",
+    "taken_from": "https://github.com/PolicyEngine/chronicle/blob/main/db/data/dwp/pension_credit_type_partner_age_february_2023_march_2026/pension_credit_caseload_by_type_partner_and_age_band_february_2023_march_2026.json",
+    "field": "Sum of the age bands 75-79, 80-84, 85-89 and 90 and over, all types and partner indicators"
+  },
+  "northern_ireland": {
+    "value": 39410,
+    "period": "May 2026",
+    "publisher": "Department for Communities, Benefits Statistics Summary Publication May 2026, Pension Credit workbook, Table 4",
+    "publisher_url": "https://www.communities-ni.gov.uk/publications/benefits-statistics-summary-publication-accredited-official-statistics-may-2026",
+    "taken_from": "https://github.com/PolicyEngine/chronicle/blob/main/db/data/dfc_ni/pension_credit_statistics_may_2026/bss-pension-credit-may-2026.xlsx",
+    "field": "Sum of the age bands 75-79, 80-84, 85-89 and 90 and over, Total column"
+  },
+  "note": "Claimants, not households, and Great Britain and Northern Ireland are for different dates. The BBC's 827,000 free licences leave out 282,000 free licences for people aged 75 or over in accommodation for residential care (Licence Fee Trust Statement 2025/26, page 5, note 2)."
+}
