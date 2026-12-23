@@ -1,5 +1,5 @@
 import json
-R=json.load(open("results.json"));DWP=json.load(open("sources/dwp_uc_single_with_children_2025.json"));C=R["central"];K=R["checks"];Q=K["obr_calibrated"];Z=K["bench_2026"];g1=lambda v:abs(round(v))
+R=json.load(open("results.json"));DWP=json.load(open("sources/dwp_uc_single_with_children_2025.json"));PC75=json.load(open("sources/pension_credit_aged_75_or_over.json"));C=R["central"];K=R["checks"];Q=K["obr_calibrated"];Z=K["bench_2026"];g1=lambda v:abs(round(v))
 assert .45<K["evade_today_m"]/C["flat"]["new_payers_m"]<.55  # "about half" of new payers evade today
 F,X,U=C["flat"],C["tier_benefits"],C["tier_under25"];E=K["evasion"]
 gbp=lambda v:("−" if round(v)<0 else "+" if round(v)>0 else "")+f"£{abs(round(v))}"
@@ -173,7 +173,7 @@ Every estimate of the national media licence in this post is for 2028-29. Table 
 | - | -: | -: |
 | TV licence revenue today | £{Z['licence_revenue_bn']:.2f}bn in 2026-27 | £3.88bn in 2025-26 ([BBC](https://assets.publishing.service.gov.uk/media/6a578e479e63154454413739/Licence_Fee_Trust_Statement_Accessible.pdf)); £3.9bn forecast for 2026-27 ([OBR](https://www.gov.uk/government/publications/october-2026-economic-and-fiscal-outlook/economic-and-fiscal-outlook-october-2026)) |
 | Households that pay for a licence today | {m(Z['paying_m'])}m, {pc(paying_share)} of households; {pc(holding_share)} including free licences, in 2026-27 | 23 million licence fee payers, and 80% of households paying ([government](https://www.gov.uk/government/news/first-cut-to-licence-fee-in-history-brings-price-down-for-millions-of-households)); fewer than 80% of households contributing (white paper); 22.0m paid licences sold in 2025-26, including businesses (BBC) |
-| Free licences, aged 75 or over on Pension Credit | {Z['free_m']:.2f}m eligible households in 2026-27 | 0.83m licences issued in 2025-26 (BBC) |
+| Free licences, aged 75 or over on Pension Credit | {Z['free_m']:.2f}m eligible households in 2026-27 | 0.83m licences issued in 2025-26, and another 0.28m in care homes and sheltered housing (BBC) |
 | Households that newly pay for a £150 licence | {m(F['new_payers_m'])}m in 2028-29 | About 6 million ([MoneyWeek](https://moneyweek.com/personal-finance/tv-licence-fee-lisa-nandy), no method given) |
 | Revenue from a £150 licence, if every household pays | £{F['revenue_bn']:.2f}bn in 2028-29 | None published |
 
@@ -183,7 +183,7 @@ Our revenue for 2026-27 is {100*(Z['licence_revenue_bn']/3.9-1):.0f}% above the 
 
 The white paper says fewer than 80% of households contribute. We find that {pc(paying_share)} pay for a licence and {pc(holding_share)} hold one, free licences included. The government's announcement gives 23 million payers and does not say how it counts them. The BBC's licence sales include licences bought by businesses and other non-domestic premises, which we do not model.
 
-Our count of free licences is {100*(Z['free_m']/0.827-1):.0f}% above the BBC's. Ours counts every household that meets the rules, and the BBC's counts licences issued, so households that are eligible but have not claimed one may explain part of the gap. We treat all of them as seeing no change.
+Our count of free licences is {100*(Z['free_m']/0.827-1):.0f}% above the BBC's 0.83 million, which leaves out another 0.28 million free licences for people aged 75 or over in care homes and sheltered housing. With those, the BBC issued 1.11 million. Our data uses official counts of Pension Credit claimants as targets. {PC75['great_britain']['value']/1e6:.2f} million claimants were aged 75 or over in Great Britain on average in 2025 ([Department for Work and Pensions](https://stat-xplore.dwp.gov.uk/)), and {PC75['northern_ireland']['value']/1e6:.2f} million in Northern Ireland in May 2026 ([Department for Communities](https://www.communities-ni.gov.uk/publications/benefits-statistics-summary-publication-accredited-official-statistics-may-2026)). We count every household that meets the rules, including any that have not claimed a free licence, and we treat all of them as seeing no change.
 
 Before the white paper, [Tax Policy Associates](https://taxpolicy.org.uk/2026/12/10/bbc-levy-council-tax-winners-losers/) and [Peter Kellner](https://kellnerp.substack.com/p/a-progressive-way-to-pay-for-the) modelled a levy collected through council tax, and found that £139 and £143 a household would raise the licence's revenue. Our equivalent rate is £{round(F['neutral_rate'])}. Collection through council tax changes who pays, so their distributional figures are not directly comparable. We found no other published estimate of the national media licence by income decile.
 
